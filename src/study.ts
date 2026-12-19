@@ -1,3 +1,4 @@
+import {createMarks} from './marks';
 import {mountAccess,shortcut} from './access';
 import {mountReader} from './reader';
 import {available} from './actions';
@@ -44,16 +45,19 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
  root.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>setTab((b as HTMLElement).dataset.tab!)));
 
  const host = q('#reader');
- const reader = mountReader(host);
+ const reader = mountReader(host,file=>replaceSource(file));
+ const marks=createMarks();
+ let request=0;
  let generation=0;
  let task: PDFDocumentLoadingTask | undefined;
  let observer: IntersectionObserver | undefined;
- const renders = new Map<HTMLCanvasElement, RenderTask>();
+ let renders = new Map<HTMLCanvasElement, RenderTask>();
  const setMarkable = (enabled: boolean) => {
    root.dataset.markable = String(enabled);
    q<HTMLButtonElement>('#mark').disabled = !enabled || root.dataset.collecting === 'true';
  };
  const releasePdf = () => {
+   request++;
    generation++;
    observer?.disconnect();
    observer = undefined;
@@ -66,18 +70,20 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
    setMarkable(false);
    host.replaceChildren();
  };
- const drawDoc = async (doc: PDFDocumentProxy, owner: PDFDocumentLoadingTask) => {
+ const drawDoc = async (doc: PDFDocumentProxy, owner: PDFDocumentLoadingTask, target:HTMLElement, ticket:number) => {
+   let observer:IntersectionObserver|undefined;
+   const renders=new Map<HTMLCanvasElement,RenderTask>();
+   const valid=()=>request===ticket||task===owner;
    // Keep the two-page demo synchronous with replay readiness. For longer
    // documents, retain canvas pixels only near the scrolling viewport.
    const pages = new Map<HTMLCanvasElement, () => Promise<void>>();
    const fail = () => {
-     if (owner !== task) return;
-     releasePdf();
-     host.textContent = 'This PDF could not be opened. Choose another file.';
+     if (task !== owner) return;
+     q('#replacement-status').textContent = 'Could not render this page';
    };
    if (doc.numPages > 2) {
      observer = new IntersectionObserver(entries => {
-       if (task !== owner) return;
+       if (!valid()) return;
        for (const entry of entries) {
          const canvas = entry.target as HTMLCanvasElement;
          if (entry.isIntersecting) {
@@ -91,9 +97,10 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
        }
      }, {root: host, rootMargin:'800px 0px'});
    }
+   try {
    for (let n = 1; n <= doc.numPages; n++) {
      const page = await doc.getPage(n);
-     if (task !== owner) return false;
+     if (!valid()) return false;
      const viewport = page.getViewport({scale:1.15});
      const canvas = document.createElement('canvas');
      canvas.className = 'pdf-page';
@@ -101,7 +108,7 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
      canvas.style.aspectRatio = `${viewport.width} / ${viewport.height}`;
      canvas.width = canvas.height = 0;
      const paint = async () => {
-       if (task !== owner || canvas.dataset.rendered || renders.has(canvas)) return;
+       if (!valid() || canvas.dataset.rendered || renders.has(canvas)) return;
        canvas.width = viewport.width;
        canvas.height = viewport.height;
        const render = page.render({canvasContext:canvas.getContext('2d')!, viewport});
@@ -117,10 +124,10 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
        }
      };
      const content = await page.getTextContent();
-     if (task !== owner) return false;
+     if (!valid()) return false;
      if (!observer || n === 1) await paint();
-     if (task !== owner) return false;
-     host.append(canvas);
+     if (!valid()) return false;
+     target.append(canvas);
      if (observer) {
        pages.set(canvas, paint);
        observer.observe(canvas);
@@ -136,11 +143,11 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
        const label = document.createElement('p');
        label.textContent = 'Image-only page';
        label.className = 'scan-label';
-       host.append(label);
+       target.append(label);
        const limitation=document.createElement('p');
        limitation.className='scan-limitations';
        limitation.textContent='Text extraction is unavailable. This page cannot be reflowed or highlighted.';
-       host.append(limitation);
+       target.append(limitation);
        canvas.dataset.passage = `${generation}:${n}:1`;
        canvas.dataset.scan = 'true';
        canvas.tabIndex = -1;
@@ -161,27 +168,38 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
          p.onfocus = p.onclick = () => reader.go(p.dataset.passage!);
          layer.append(p);
        }
-       host.append(layer);
+       target.append(layer);
      }
-     if (n === 1) reader.go(host.querySelector<HTMLElement>('[data-passage]')!.dataset.passage!);
    }
-   return true;
+   return {observer,renders};
+   } catch(error) {observer?.disconnect();for(const render of renders.values())render.cancel();throw error;}
+   finally {if(!valid())observer?.disconnect();}
  };
- const openPdf = async (url: string): Promise<boolean> => {
-   releasePdf();
-   let owner: PDFDocumentLoadingTask | undefined;
+ const openPdf = async (url:string):Promise<boolean> => {
+   const ticket=++request,owner=pdfjs.getDocument(url),target=document.createElement('div');
    try {
-     task = owner = pdfjs.getDocument(url);
-     const doc = await owner.promise;
-     if (task !== owner) return false;
-     return await drawDoc(doc, owner);
-   } catch {
-     if (task === owner) {
-       releasePdf();
-       host.textContent = 'This PDF could not be opened. Choose another file.';
-     }
-     return false;
+     const doc=await owner.promise;
+     if(ticket!==request){await owner.destroy();return false;}
+     const staged=await drawDoc(doc,owner,target,ticket);
+     if(!staged||ticket!==request){if(staged)staged.observer?.disconnect();await owner.destroy();return false;}
+     releasePdf();task=owner;observer=staged.observer;
+     renders=staged.renders;
+     host.replaceChildren(...target.childNodes);marks.clear();renderMarks();
+     reader.go(host.querySelector<HTMLElement>('[data-passage]')!.dataset.passage!);return true;
+   }catch{await owner.destroy().catch(()=>{});if(ticket===request)q('#replacement-status').textContent='Could not open document';return false;}
+ };
+ const replaceSource=async(file:File|string):Promise<boolean>=>{
+   q('#replacement-status').textContent='';
+   if(typeof file==='string'){
+     const paragraphs=file.trim().split(/\n\s*\n/).map(p=>p.trim()).filter(Boolean);
+     if(!paragraphs.length){q('#replacement-status').textContent='Enter some text';return false;}
+     ++request;releasePdf();const layer=document.createElement('div');layer.className='text-lines';
+     paragraphs.forEach((text,i)=>{const p=document.createElement('p');p.textContent=text;p.dataset.page='1';p.dataset.passage=generation+':1:'+(i+1);p.tabIndex=-1;p.onclick=p.onfocus=()=>reader.go(p.dataset.passage!);layer.append(p);});
+     host.append(layer);marks.clear();renderMarks();reader.view('reading');reader.go(layer.firstElementChild!.getAttribute('data-passage')!);
+     if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=undefined;return true;
    }
+   const url=URL.createObjectURL(file),ok=await openPdf(url);
+   if(ok){if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=url;}else URL.revokeObjectURL(url);return ok;
  };
  const dispatch = (command: Command) => {
    if (root.dataset.collecting === 'true') return;
@@ -194,14 +212,7 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
        reader.move(delta);
      }
      if (command === 'mark' && !step.scan) {
-       const el = step.element;
-       const content = el.textContent || '';
-       if (el.querySelector('mark')) el.replaceChildren(document.createTextNode(content));
-       else {
-         const mark = document.createElement('mark');
-         mark.textContent = content;
-         el.replaceChildren(mark);
-       }
+       marks.toggle(reader.current()!);renderMarks();
      }
    }else if(section==='Cards'){if(command==='next'){card=Math.min(2,card+1);face=false;}if(command==='back'){card=Math.max(0,card-1);face=false;}if(command==='flip')face=!face;q('#card-text').textContent=cards[card][face?1:0];q('#card-count').textContent=`CARD ${card+1} OF 3`;}else if(section==='Lecture'&&command==='flip'){const v=q<HTMLVideoElement>('video.lesson');if(v.paused)v.play().catch(()=>q('#play-error').textContent='Playback was blocked. Press Play on the video to retry.');else v.pause();}};
  q('#back').onclick=()=>dispatch('back');q('#next').onclick=()=>dispatch('next');q('#flip').onclick=()=>dispatch('flip');q('#mark').onclick=()=>dispatch('mark');
@@ -214,6 +225,30 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
   const action=available(root).find(a=>a.id===command);if(action){e.preventDefault();action.run();}
  });
 
+ const tools=document.createElement('div');tools.className='passage-tools';
+ tools.innerHTML='<button id="saved-passages" data-action="saved-passages">Saved passages</button><button id="paste-text" data-action="paste-text">Paste text</button><button id="undo-highlight" data-action="undo-highlight">Undo highlight change</button><p>Passages are saved for this session only. PDF extraction may omit text or change reading order; scanned pages cannot be highlighted.</p><p id="replacement-status" role="status"></p><section id="saved-panel" hidden><h2 id="saved-heading" tabindex="-1">Saved passages</h2><ul id="saved-list"></ul><button id="close-saved" data-action="close-saved">Close saved passages</button></section><dialog id="paste-dialog" aria-label="Paste text"><label>Passage text<textarea id="passage-text"></textarea></label><button id="use-text" data-action="use-text">Use text</button><button id="cancel-paste">Cancel</button></dialog><dialog id="replace-dialog" aria-label="Replace document"><p>Replace this document? Saved passages will be cleared after a successful replacement.</p><button id="confirm-replace">Replace document</button><button id="cancel-replace">Cancel</button></dialog>';
+ host.before(tools);
+ const focusPassage=()=>host.querySelector<HTMLElement>('[aria-current=true]')?.focus();
+ const closeSaved=()=>{q('#saved-panel').hidden=true;focusPassage();};
+ function renderMarks(){
+   const saved=marks.list();
+   for(const el of host.querySelectorAll<HTMLElement>('[data-passage]:not([data-scan=true])')){
+     const text=el.textContent??'';if(saved.some(p=>p.id===el.dataset.passage)){if(!el.querySelector('mark')){const mark=document.createElement('mark');mark.textContent=text;el.replaceChildren(mark);}}else if(el.querySelector('mark'))el.textContent=text;
+   }
+   q('#mark').setAttribute('aria-pressed',String(saved.some(p=>p.id===reader.current()?.id)));
+   const list=q('#saved-list');list.replaceChildren();
+   for(const passage of saved){const item=document.createElement('li');const excerpt=document.createElement('p');excerpt.textContent='Page '+passage.page+': '+passage.text;const back=document.createElement('button');back.textContent='Return to passage';back.id='return-'+passage.id;back.dataset.action='return-passage';back.onclick=()=>{setTab('PDF');reader.go(passage.id);closeSaved();};const remove=document.createElement('button');remove.textContent='Remove';remove.onclick=()=>{const index=Array.from(list.children).indexOf(item);marks.toggle(passage);renderMarks();(list.children[index]?.querySelector('button')??q('#saved-heading')).focus();};item.append(excerpt,back,remove);list.append(item);}
+ }
+ host.addEventListener('passagechange',()=>q('#mark').setAttribute('aria-pressed',String(marks.list().some(p=>p.id===reader.current()?.id))));
+ q('#saved-passages').onclick=()=>{renderMarks();q('#saved-panel').hidden=false;q('#saved-heading').focus();};q('#close-saved').onclick=closeSaved;
+ q('#undo-highlight').onclick=()=>{marks.undo();renderMarks();};
+ const paste=q<HTMLDialogElement>('#paste-dialog'),confirmation=q<HTMLDialogElement>('#replace-dialog');
+ let pending:File|string|undefined;
+ function requestReplacement(file:File|string){if(marks.list().length){pending=file;confirmation.showModal();}else void reader.replace(file);}
+ q('#paste-text').onclick=()=>paste.showModal();q('#cancel-paste').onclick=()=>paste.close();
+ q('#use-text').onclick=()=>{const text=q<HTMLTextAreaElement>('#passage-text').value;if(!text.trim())return;paste.close();requestReplacement(text);};
+ q('#confirm-replace').onclick=()=>{const file=pending;pending=undefined;confirmation.close();if(file!==undefined)void reader.replace(file);};
+ q('#cancel-replace').onclick=()=>{pending=undefined;confirmation.close();};confirmation.oncancel=()=>{pending=undefined;};
  const video = q<HTMLVideoElement>('video.lesson');
  const track = q<HTMLTrackElement>('video.lesson track');
  const caption = q('.caption');
@@ -230,7 +265,7 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
    caption.textContent = f.name;
    if (section === 'Lecture') q('#hint').textContent = 'Local video';
  };
- q<HTMLInputElement>('#pdf-file').onchange=e=>{const f=(e.target as HTMLInputElement).files?.[0];if(f){if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=URL.createObjectURL(f);void openPdf(pdfUrl);}};
+ q<HTMLInputElement>('#pdf-file').onchange=e=>{const f=(e.target as HTMLInputElement).files?.[0];if(f)requestReplacement(f);};
  window.addEventListener('pagehide',event=>{releasePdf();if(event.persisted){video.pause();return;}if(pdfUrl)URL.revokeObjectURL(pdfUrl);if(videoUrl)URL.revokeObjectURL(videoUrl);});
  window.addEventListener('pageshow',event=>{if(event.persisted)void openPdf(pdfUrl??'./demo/notes.pdf');});
  resets.set(root,async()=>{setTab('PDF');card=0;face=false;q('#card-text').textContent=cards[0][0];q('#card-count').textContent='CARD 1 OF 3';q('#reader').scrollTop=0;if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=undefined;q<HTMLInputElement>('#pdf-file').value='';const pdfReady=openPdf('./demo/notes.pdf');video.pause();video.poster=originalPoster;video.append(track);caption.textContent=originalCaption;if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl=undefined;q<HTMLInputElement>('#video-file').value='';video.src='./demo/lesson.mp4';video.load();video.currentTime=0;return await pdfReady;});

@@ -242,3 +242,13 @@ dialog label { display:flex;align-items:center;gap:1rem;margin-block:1rem; }
 #reader.reading-view .text-lines{font-size:var(--reading-size,1rem);line-height:var(--reading-spacing,1.5);max-width:100%;overflow-wrap:anywhere}
 #reader.reading-view .text-lines p{font-size:inherit;line-height:inherit;max-width:100%;white-space:normal}
 @media(prefers-reduced-motion:reduce){#reader{scroll-behavior:auto}}
+.passage-tools{padding:.4rem .75rem;display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+.passage-tools>p{margin:0;font-size:.75rem;flex-basis:100%}
+.passage-tools>p:empty{display:none}
+.workspace:has(#reader[hidden]) .passage-tools{display:none}
+#saved-panel{flex-basis:100%;max-height:14rem;overflow:auto}
+#saved-list{padding-inline-start:1.5rem;overflow-wrap:anywhere}
+#saved-list button{margin-inline-end:.5rem}
+#paste-dialog label{display:block}
+#passage-text{display:block;width:100%;min-height:10rem}
+@media(min-width:901px){#reader{height:clamp(220px,calc(100dvh - 555px),440px)}}

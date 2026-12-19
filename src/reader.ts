@@ -1,7 +1,7 @@
 import {announce} from './actions';
 export type Passage={id:string,page:number,text:string,scan:boolean};
-export type Reader={current:()=>Passage|null,go:(id:string)=>boolean,move:(delta:1|-1)=>void,view:(mode:'original'|'reading')=>void};
-export function mountReader(host:HTMLElement):Reader {
+export type Reader={current:()=>Passage|null,go:(id:string)=>boolean,move:(delta:1|-1)=>void,view:(mode:'original'|'reading')=>void,replace:(file:File|string)=>Promise<boolean>};
+export function mountReader(host:HTMLElement,replace:(file:File|string)=>Promise<boolean>=async()=>false):Reader {
  const root=host.closest<HTMLElement>('#app')??host.parentElement!;
  const elements=()=>Array.from(host.querySelectorAll<HTMLElement>('[data-passage]'));
  const selected=()=>host.querySelector<HTMLElement>('[aria-current=true]');
@@ -9,6 +9,7 @@ export function mountReader(host:HTMLElement):Reader {
  const go=(id:string)=>{
   const el=elements().find(e=>e.dataset.passage===id);if(!el)return false;
   for(const p of elements()){const active=p===el;p.classList.toggle('focused',active);p.tabIndex=active?0:-1;if(active)p.setAttribute('aria-current','true');else p.removeAttribute('aria-current');}
+  host.dispatchEvent(new Event('passagechange'));
   const scan=el.dataset.scan==='true';root.dataset.markable=String(!scan);
   const mark=root.querySelector<HTMLButtonElement>('#mark');if(mark)mark.disabled=scan||root.dataset.collecting==='true';
   if(scan)host.scrollTop=bounds(el)[0];else el.scrollIntoView({block:'nearest',behavior:'instant'});
@@ -20,7 +21,7 @@ export function mountReader(host:HTMLElement):Reader {
  host.before(controls);
  const buttons=controls.querySelectorAll('button');buttons[0].onclick=()=>view('original');buttons[1].onclick=()=>view('reading');
  const selects=controls.querySelectorAll('select');selects[0].onchange=()=>{host.style.setProperty('--reading-size',`${Number(selects[0].value)/100}rem`);selected()?.scrollIntoView({block:'nearest',behavior:'instant'});};selects[1].onchange=()=>{host.style.setProperty('--reading-spacing',selects[1].value);selected()?.scrollIntoView({block:'nearest',behavior:'instant'});};
- return {go,view,current:()=>{const el=selected();return el?{id:el.dataset.passage!,page:Number(el.dataset.page),text:el.textContent??'',scan:el.dataset.scan==='true'}:null;},move:delta=>{
+ return {go,view,replace,current:()=>{const el=selected();return el?{id:el.dataset.passage!,page:Number(el.dataset.page),text:el.textContent??'',scan:el.dataset.scan==='true'}:null;},move:delta=>{
   const el=selected();if(!el)return;
   if(el.dataset.scan==='true'){const [top,bottom]=bounds(el);const target=Math.max(top,Math.min(bottom,host.scrollTop+delta*host.clientHeight*.8));if(Math.abs(target-host.scrollTop)>1){host.scrollTop=target;return;}}
   const next=elements()[elements().indexOf(el)+delta];if(next){go(next.dataset.passage!);if(delta<0&&next.dataset.scan==='true')host.scrollTop=bounds(next)[1];}
