@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "test": "vitest run",
+    "test": "vitest run --config vitest.config.ts",
     "build": "tsc --noEmit && vite build",
     "prepare:vision": "node scripts/assets.mjs"
   },
