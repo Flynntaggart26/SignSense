@@ -8,10 +8,36 @@ const resets=new WeakMap<HTMLElement,()=>Promise<boolean>>();
 export function resetStudy(root:HTMLElement):Promise<boolean>{return resets.get(root)?.()??Promise.resolve(false);}
 export function mountStudy(root:HTMLElement):(command:Command)=>void {
  root.dataset.markable='true';
- root.innerHTML=`<main class="shell"><header><div><p class="eyebrow">SIGNSENSE · PRIVATE STUDY</p><h1>Study at your pace.</h1><p class="sub">Your files stay on this device. Start with the handout, cards, or lecture.</p></div><span class="privacy">● Local only</span></header><nav aria-label="Study workspaces"><button class="tab active" data-tab="PDF" aria-current="page">PDF</button><button class="tab" data-tab="Cards">Cards</button><button class="tab" data-tab="Lecture">Lecture</button></nav><section class="workspace"><div class="toolbar"><div><strong id="mode">PDF reader</strong><span id="hint">Select a line to focus it</span></div><label class="upload">Open PDF<input type="file" accept=".pdf" id="pdf-file"></label></div><section id="reader" aria-label="PDF reader"><article class="paper"><p class="eyebrow">FIELD NOTES · 01</p><h2>Türkiye: a geography of connection</h2><p class="lede">A two page introduction to the places and landscapes that shape Türkiye.</p><div class="text-lines"><p tabindex="0">Türkiye connects southeastern Europe and western Asia across a varied landscape.</p><p tabindex="0">Its capital, Ankara, sits in the central Anatolian plateau.</p><p tabindex="0">Istanbul links the Bosporus and the two continents with a long history of trade.</p></div></article></section><section id="cards" hidden><div class="flashcard"><span id="card-count">CARD 1 OF 3</span><h2 id="card-text">What is the capital of Türkiye?</h2><p>Use Flip to reveal the answer.</p></div></section><section id="lecture" hidden><div class="video-wrap"><video class="lesson" controls playsinline preload="metadata" poster="./demo/cover.svg"><source src="./demo/lesson.mp4" type="video/mp4"><track kind="captions" src="./demo/lesson.vtt" srclang="en" label="English" default></video></div><p class="caption">A short original introduction to Türkiye’s geography.</p><label class="upload">Open video<input type="file" accept="video/*" id="video-file"></label><p id="play-error" role="status"></p></section><div class="actions"><button id="back">← Back <kbd>↑</kbd></button><button id="mark" aria-label="Highlight">Highlight <kbd>H</kbd></button><button id="flip">Flip <kbd>F</kbd></button><button id="next">Next <kbd>↓</kbd></button></div></section></main>`;
+ root.innerHTML=`<main class="shell">
+  <header class="topbar">
+   <a class="brand" href="./" aria-label="SignSense study desk"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M7 29c4-6 8-9 13-9s9 3 13 9"/><path d="M9 13c4 4 7 6 11 6s8-2 11-6"/><circle cx="20" cy="20" r="16"/></svg></span><span class="brand-name">SignSense<small>PRIVATE STUDY DESK</small></span></a>
+   <div class="session-meta"><span class="session-dot"></span><span>ON THIS DEVICE</span><span class="session-divider"></span><span>NO ACCOUNT · NO CLOUD INFERENCE</span></div>
+  </header>
+  <section class="welcome"><div><p class="eyebrow">A QUIETER WAY TO STUDY</p><h1>Study desk</h1><p class="sub">A handout, three cards, one short lecture. Kept on this device.</p></div><div class="welcome-seal" aria-hidden="true"><svg viewBox="0 0 180 112"><path d="M8 92c24-30 42-39 62-28s29 26 46 13 31-23 56-34"/><path d="M8 102c24-30 42-39 62-28s29 26 46 13 31-23 56-34"/><path d="M8 112c24-30 42-39 62-28s29 26 46 13 31-23 56-34"/><circle cx="132" cy="34" r="12"/></svg><span>FIELD NOTE 01</span></div></section>
+  <div class="workbench">
+   <aside class="sidebar" aria-label="Study tools">
+    <div class="sidebar-section"><p class="eyebrow">WORKSPACES</p><nav class="workspace-nav" aria-label="Study workspaces">
+     <button class="tab active" data-tab="PDF" aria-current="page"><span class="nav-icon" aria-hidden="true">01</span><span>Handout</span><span class="nav-arrow" aria-hidden="true">↗</span></button>
+     <button class="tab" data-tab="Cards"><span class="nav-icon" aria-hidden="true">02</span><span>Cards</span><span class="nav-arrow" aria-hidden="true">↗</span></button>
+     <button class="tab" data-tab="Lecture"><span class="nav-icon" aria-hidden="true">03</span><span>Lecture</span><span class="nav-arrow" aria-hidden="true">↗</span></button>
+    </nav></div>
+    <div class="material-card"><p class="eyebrow">ON YOUR DESK</p><div class="material-stamp" aria-hidden="true"><svg viewBox="0 0 80 58"><path d="M8 44 22 27l9 9 13-20 27 28z"/><path d="M14 48h53"/><circle cx="60" cy="14" r="5"/></svg></div><strong>Field notes</strong><span>Türkiye · 2 pages</span><label class="upload upload-quiet">Choose a PDF<input type="file" accept=".pdf" id="pdf-file"></label></div>
+    <details class="assist-details" id="assist-details"><summary><span class="assist-symbol" aria-hidden="true">✳</span><span>Hand controls<small>Optional · on device</small></span><span class="summary-plus" aria-hidden="true">＋</span></summary><div id="assist-controls"></div></details>
+    <p class="sidebar-note"><span class="lock-mark" aria-hidden="true">◆</span> Your files and camera stay on this device.</p>
+   </aside>
+   <section class="workspace" aria-label="Current study workspace">
+    <div class="workspace-top"><div class="workspace-title"><p class="eyebrow">FIELD NOTES / 01</p><strong id="mode">Türkiye, in layers</strong><span id="hint">Select a passage to focus it</span></div><div class="workspace-tools"><button id="demo-start" class="demo-button" type="button" aria-label="Start demo"><span aria-hidden="true">▶</span> Guided preview <kbd>F2</kbd></button><button id="demo-stop" class="demo-button demo-stop" type="button" aria-label="Stop demo" hidden>Stop preview</button></div></div>
+    <p id="demo-state" class="demo-state" role="status" hidden>Demo is simulated; it never uses the camera.</p>
+    <section id="reader" aria-label="PDF reader"><article class="paper"><p class="eyebrow">FIELD NOTES · 01</p><h2>Türkiye: a geography of connection</h2><p class="lede">A two page introduction to the places and landscapes that shape Türkiye.</p><div class="text-lines"><p tabindex="0">Türkiye connects southeastern Europe and western Asia across a varied landscape.</p><p tabindex="0">Its capital, Ankara, sits in the central Anatolian plateau.</p><p tabindex="0">Istanbul links the Bosporus and the two continents with a long history of trade.</p></div></article></section>
+    <section id="cards" hidden><div class="flashcard"><span id="card-count">CARD 1 OF 3</span><h2 id="card-text">What is the capital of Türkiye?</h2><p>Use Flip to reveal the answer.</p></div></section>
+    <section id="lecture" hidden><div class="video-wrap"><video class="lesson" controls playsinline preload="metadata" poster="./demo/cover.svg"><source src="./demo/lesson.mp4" type="video/mp4"><track kind="captions" src="./demo/lesson.vtt" srclang="en" label="English" default></video></div><p class="caption">A short original introduction to Türkiye’s geography.</p><label class="upload upload-quiet">Open a video<input type="file" accept="video/*" id="video-file"></label><p id="play-error" role="status"></p></section>
+    <div class="actions" aria-label="Workspace actions"><button id="back" type="button"><span aria-hidden="true">←</span> Back <kbd>↑</kbd></button><button id="mark" type="button" aria-label="Highlight passage"><span aria-hidden="true">✳</span> Highlight <kbd>H</kbd></button><button id="flip" type="button" hidden>Flip <kbd>F</kbd></button><button id="next" type="button">Next <span aria-hidden="true">→</span> <kbd>↓</kbd></button></div>
+   </section>
+  </div>
+ </main>`;
  let section='PDF',card=0,face=false,pdfUrl:string|undefined,videoUrl:string|undefined;
  const q=<T extends HTMLElement>(s:string)=>root.querySelector<T>(s)!;
- const setTab=(tab:string)=>{section=tab;root.querySelectorAll('.tab').forEach(b=>{const active=(b as HTMLElement).dataset.tab===tab;b.classList.toggle('active',active);b.setAttribute('aria-current',active?'page':'false');});q('#reader').hidden=tab!=='PDF';q('#cards').hidden=tab!=='Cards';q('#lecture').hidden=tab!=='Lecture';q('#mode').textContent=tab==='PDF'?'PDF reader':tab==='Cards'?'Flashcards':'Lecture';q('#hint').textContent=tab==='PDF'?'Select a line to focus it':tab==='Cards'?'Three geography questions':videoUrl?'Local video':'Captioned local video';q('#flip').hidden=tab==='PDF';};
+ const setTab=(tab:string)=>{section=tab;root.querySelectorAll('.tab').forEach(b=>{const active=(b as HTMLElement).dataset.tab===tab;b.classList.toggle('active',active);b.setAttribute('aria-current',active?'page':'false');});q('#reader').hidden=tab!=='PDF';q('#cards').hidden=tab!=='Cards';q('#lecture').hidden=tab!=='Lecture';q('#mode').textContent=tab==='PDF'?'Türkiye, in layers':tab==='Cards'?'Flashcards':'Lecture';q('#hint').textContent=tab==='PDF'?'Select a passage to focus it':tab==='Cards'?'Three geography questions':videoUrl?'Local video':'A short captioned lesson';q<HTMLButtonElement>('#back').hidden=tab==='Lecture';q<HTMLButtonElement>('#next').hidden=tab==='Lecture';q<HTMLButtonElement>('#mark').hidden=tab!=='PDF';q<HTMLButtonElement>('#flip').hidden=tab==='PDF';q<HTMLButtonElement>('#flip').innerHTML=tab==='Lecture'?'Play / pause <kbd>F</kbd>':'Flip <kbd>F</kbd>';};
  root.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>setTab((b as HTMLElement).dataset.tab!)));
 
  const host = q('#reader');
@@ -25,15 +51,17 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
    root.dataset.markable = String(enabled);
    q<HTMLButtonElement>('#mark').disabled = !enabled || root.dataset.collecting === 'true';
  };
- const focusStep = (index: number) => {
+ const focusStep = (index: number, scroll = true) => {
    const step = steps[index];
    if (!step) return;
    steps[current]?.element.classList.remove('focused');
    current = index;
    step.element.classList.add('focused');
    setMarkable(!step.scan);
-   if (step.scan) host.scrollTop = step.element.offsetTop;
-   else step.element.scrollIntoView({block:'nearest'});
+   if (scroll) {
+     if (step.scan) host.scrollTop = step.element.offsetTop;
+     else step.element.scrollIntoView({block:'nearest'});
+   }
  };
  const releasePdf = () => {
    observer?.disconnect();
@@ -81,8 +109,7 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
      const canvas = document.createElement('canvas');
      canvas.className = 'pdf-page';
      canvas.dataset.page = String(n);
-     canvas.style.width = viewport.width + 'px';
-     canvas.style.height = viewport.height + 'px';
+     canvas.style.aspectRatio = `${viewport.width} / ${viewport.height}`;
      canvas.width = canvas.height = 0;
      const paint = async () => {
        if (task !== owner || canvas.dataset.rendered || renders.has(canvas)) return;
@@ -140,7 +167,7 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
        }
        host.append(layer);
      }
-     if (n === 1) focusStep(0);
+     if (n === 1) focusStep(0, false);
    }
    return true;
  };

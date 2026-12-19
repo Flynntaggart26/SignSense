@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-test('study without camera',async({page})=>{await page.goto('./');await expect(page.locator('#reader canvas.pdf-page[data-rendered=true]')).toHaveCount(2);await expect(page.locator('#reader .text-lines .focused')).toHaveCount(1);await page.keyboard.press('ArrowDown');await page.keyboard.press('h');await expect(page.locator('mark')).toHaveCount(1);await page.getByText('Cards',{exact:true}).click();await page.keyboard.press('f');await expect(page.getByText('Ankara',{exact:true})).toBeVisible();await page.getByText('Lecture',{exact:true}).click();await page.keyboard.press('f');await expect(page.locator('video.lesson')).toHaveJSProperty('paused',false);});
+test('study without camera',async({page})=>{await page.goto('./');await expect(page.locator('#reader canvas.pdf-page[data-rendered=true]')).toHaveCount(2);await expect(page.locator('#reader .text-lines .focused')).toHaveCount(1);await expect(page.locator('#flip')).toBeHidden();await expect(page.locator('#mark')).toBeVisible();await page.keyboard.press('ArrowDown');await page.keyboard.press('h');await expect(page.locator('mark')).toHaveCount(1);await page.getByText('Cards',{exact:true}).click();await expect(page.locator('#flip')).toBeVisible();await expect(page.locator('#mark')).toBeHidden();await page.keyboard.press('f');await expect(page.getByText('Ankara',{exact:true})).toBeVisible();await page.getByText('Lecture',{exact:true}).click();await expect(page.locator('#back')).toBeHidden();await expect(page.locator('#next')).toBeHidden();await expect(page.locator('#flip')).toContainText('Play / pause');await page.keyboard.press('f');await expect(page.locator('video.lesson')).toHaveJSProperty('paused',false);});
 test('scan',async({page})=>{await page.goto('./');await page.locator('input[accept=".pdf"]').setInputFiles('tests/scan.pdf');await expect(page.getByText('Image-only page')).toBeVisible();await expect(page.getByRole('button',{name:'Highlight'})).toBeDisabled();await page.keyboard.press('ArrowDown');await expect(page.locator('#reader')).not.toHaveJSProperty('scrollTop',0);});
 test('restores a selected PDF after a cached pagehide and pageshow',async({page})=>{await page.goto('./');await expect(page.locator('#reader .pdf-page').first()).toBeVisible();await page.locator('input[accept=".pdf"]').setInputFiles('tests/scan.pdf');await expect(page.getByText('Image-only page')).toBeVisible();await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));await expect(page.locator('#reader .pdf-page')).toHaveCount(0);await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));await expect(page.getByText('Image-only page')).toBeVisible();await expect(page.locator('#reader .pdf-page').first()).toBeVisible();});
 
@@ -29,4 +29,24 @@ test('steps through text, a scan and text in both directions', async ({page}) =>
   await page.keyboard.press('ArrowUp');
   await expect(current).toHaveText('Before scan');
   await expect(highlight).toBeEnabled();
+});
+
+test('keeps reader, workspace navigation and actions inside desktop and mobile viewports', async ({page}) => {
+  await page.setViewportSize({width:1440,height:1000});
+  await page.goto('./');
+  await expect(page.locator('#reader .pdf-page[data-rendered="true"]').first()).toBeVisible();
+  const desktop = await page.evaluate(() => ({
+    actionsBottom:document.querySelector('.actions')!.getBoundingClientRect().bottom,
+    height:innerHeight
+  }));
+  expect(desktop.actionsBottom).toBeLessThanOrEqual(desktop.height);
+  await page.setViewportSize({width:390,height:844});
+  for (const name of ['Handout','Cards','Lecture']) await expect(page.getByRole('button',{name:new RegExp(name)})).toBeVisible();
+  const mobile = await page.evaluate(() => {
+    const reader=document.querySelector('#reader')!,canvas=document.querySelector('#reader .pdf-page')!;
+    const r=reader.getBoundingClientRect(),c=canvas.getBoundingClientRect();
+    return {readerRight:r.right,canvasRight:c.right,viewport:innerWidth,documentWidth:document.documentElement.scrollWidth};
+  });
+  expect(mobile.canvasRight).toBeLessThanOrEqual(mobile.readerRight+1);
+  expect(mobile.documentWidth).toBeLessThanOrEqual(mobile.viewport);
 });

@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-test('local vision worker processes frames, stops and restarts',async({page,context})=>{await context.grantPermissions(['camera']);await page.goto('./');for(let cycle=0;cycle<2;cycle++){await page.getByRole('button',{name:'Start camera'}).click();await expect(page.getByText('Camera on · one hand')).toBeVisible({timeout:30000});await expect.poll(async()=>Number(await page.locator('#camera-overlay').getAttribute('data-frames'))).toBeGreaterThan(0);await page.getByRole('button',{name:'Stop camera'}).click();await expect(page.getByText('Camera off · your video stays on this device')).toBeVisible();}await page.getByText('Cards',{exact:true}).click();await page.keyboard.press('f');await expect(page.getByText('Ankara',{exact:true})).toBeVisible();});
+test('local vision worker processes frames, stops and restarts',async({page,context})=>{await context.grantPermissions(['camera']);await page.goto('./');await page.locator('#assist-details summary').click();for(let cycle=0;cycle<2;cycle++){await page.getByRole('button',{name:'Start camera'}).click();await expect(page.getByText('Camera on · one hand')).toBeVisible({timeout:30000});await expect.poll(async()=>Number(await page.locator('#camera-overlay').getAttribute('data-frames'))).toBeGreaterThan(0);await page.getByRole('button',{name:'Stop camera'}).click();await expect(page.getByText('Camera off · video stays on this device')).toBeVisible();}await page.getByText('Cards',{exact:true}).click();await page.keyboard.press('f');await expect(page.getByText('Ankara',{exact:true})).toBeVisible();});
 
 test('Stop is available during permission and disposes a late grant', async ({page}) => {
   await page.addInitScript(() => {
@@ -13,6 +13,7 @@ test('Stop is available during permission and disposes a late grant', async ({pa
     });
   });
   await page.goto('./');
+  await page.locator('#assist-details summary').click();
   await page.getByRole('button', {name:'Start camera'}).click();
   await page.getByRole('button', {name:'Stop camera'}).click();
   await page.evaluate(() => window.dispatchEvent(new Event('grant')));
@@ -30,6 +31,7 @@ test('Stop releases the stream and cancels capture during vision startup', async
     await route.continue();
   });
   await page.goto('./');
+  await page.locator('#assist-details summary').click();
   const loading = page.waitForRequest('**/vision/vision_bundle.cjs');
   await page.getByRole('button', {name:'Start camera'}).click();
   await loading;
