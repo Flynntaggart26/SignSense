@@ -1,3 +1,5 @@
+import {mountAccess,shortcut} from './access';
+import {available} from './actions';
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { PDFDocumentProxy, PDFDocumentLoadingTask, RenderTask, TextItem } from 'pdfjs-dist/types/src/display/api';
@@ -209,7 +211,14 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
      }
    }else if(section==='Cards'){if(command==='next'){card=Math.min(2,card+1);face=false;}if(command==='back'){card=Math.max(0,card-1);face=false;}if(command==='flip')face=!face;q('#card-text').textContent=cards[card][face?1:0];q('#card-count').textContent=`CARD ${card+1} OF 3`;}else if(section==='Lecture'&&command==='flip'){const v=q<HTMLVideoElement>('video.lesson');if(v.paused)v.play().catch(()=>q('#play-error').textContent='Playback was blocked. Press Play on the video to retry.');else v.pause();}};
  q('#back').onclick=()=>dispatch('back');q('#next').onclick=()=>dispatch('next');q('#flip').onclick=()=>dispatch('flip');q('#mark').onclick=()=>dispatch('mark');
- document.addEventListener('keydown',e=>{const el=e.target as HTMLElement;if(root.dataset.collecting==='true'||/INPUT|TEXTAREA|SELECT/.test(el.tagName)||el.isContentEditable)return;const map:Record<string,Command>={ArrowDown:'next',ArrowUp:'back',f:'flip',h:'mark',F:'flip',H:'mark'};const c=map[e.key];if(c){e.preventDefault();dispatch(c);}});
+ const access=mountAccess(root);
+ for(const id of ['back','next','flip','mark'])q(id.startsWith('#')?id:'#'+id).dataset.action=id;
+ document.addEventListener('keydown',e=>{
+  const command=shortcut(e,access.shortcuts()&&root.dataset.collecting!=='true'&&!q('#demo-start').hidden);
+  if(!command)return;
+  if(command==='demo'){const button=q<HTMLButtonElement>('#demo-start');if(!button.disabled&&button.getClientRects().length){e.preventDefault();button.click();}return;}
+  const action=available(root).find(a=>a.id===command);if(action){e.preventDefault();action.run();}
+ });
 
  const video = q<HTMLVideoElement>('video.lesson');
  const track = q<HTMLTrackElement>('video.lesson track');

@@ -220,3 +220,17 @@ kbd { margin-left: 3px; padding: 2px 4px; border: 1px solid #d8d4c9; border-radi
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+/* Accessible controls retain the field guide palette by default. */
+button,select,input { min-height:44px; }
+button { min-width:44px; }
+:focus-visible { outline:3px solid #16634b; outline-offset:3px; }
+[id] { scroll-margin:1rem; }
+.skip-link { position:absolute;left:1rem;top:-100px;z-index:100; background:white;padding:1rem; }
+.skip-link:focus { top:1rem; }
+dialog { max-width:min(32rem,90vw);padding:2rem; }
+dialog label { display:flex;align-items:center;gap:1rem;margin-block:1rem; }
+.sr-only { position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap; }
+.high-contrast,.high-contrast * { color:#000 !important;background-color:#fff !important;border-color:#000 !important; }
+.high-contrast :focus-visible { outline-color:#000; }
+@media(forced-colors:active) { :focus-visible { outline:3px solid Highlight; } button { border:1px solid ButtonText; } }
+@media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none !important;transition:none !important;scroll-behavior:auto !important; } }

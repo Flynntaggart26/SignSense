@@ -1,0 +1,19 @@
+import type {Command} from './study';
+export function shortcut(e:KeyboardEvent,enabled:boolean):Command|'demo'|null {
+ const el=e.target instanceof Element?e.target:null;
+ if(!enabled||e.defaultPrevented||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||e.isComposing||e.repeat||document.querySelector('dialog[open]')||el?.closest('input,textarea,select,video,audio,[contenteditable]:not([contenteditable="false"])'))return null;
+ return ({ArrowUp:'back',ArrowDown:'next',f:'flip',h:'mark',F2:'demo'} as Record<string,Command|'demo'>)[e.key]??null;
+}
+export function mountAccess(root:HTMLElement):{shortcuts:()=>boolean} {
+ const skip=document.createElement('a');skip.href='#study-workspace';skip.className='skip-link';skip.textContent='Skip to study workspace';root.prepend(skip);
+ const workspace=root.querySelector<HTMLElement>('.workspace')!;workspace.id='study-workspace';workspace.tabIndex=-1;
+ const open=document.createElement('button');open.type='button';open.textContent='Access';root.querySelector('.topbar')!.append(open);
+ const dialog=document.createElement('dialog');dialog.setAttribute('aria-label','Access');dialog.innerHTML='<h2>Access</h2><label><input id="study-shortcuts" type="checkbox" checked> Study shortcuts</label><label><input id="study-contrast" type="checkbox"> High contrast</label><button type="button" id="access-reset">Restore defaults</button><form method="dialog"><button>Close</button></form>';
+ root.append(dialog);
+ const shortcuts=dialog.querySelector<HTMLInputElement>('#study-shortcuts')!,contrast=dialog.querySelector<HTMLInputElement>('#study-contrast')!;
+ contrast.onchange=()=>root.classList.toggle('high-contrast',contrast.checked);
+ dialog.querySelector<HTMLButtonElement>('#access-reset')!.onclick=()=>{shortcuts.checked=true;contrast.checked=false;root.classList.remove('high-contrast');};
+ open.onclick=()=>dialog.showModal();dialog.addEventListener('close',()=>open.focus());
+ const status=document.createElement('p');status.id='study-status';status.className='sr-only';status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.setAttribute('aria-atomic','true');root.append(status);
+ return {shortcuts:()=>shortcuts.checked};
+}
