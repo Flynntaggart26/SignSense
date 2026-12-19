@@ -1,0 +1,4 @@
+import {test,expect} from '@playwright/test';
+test('study without camera',async({page})=>{await page.goto('./');await page.keyboard.press('ArrowDown');await page.keyboard.press('h');await expect(page.locator('mark')).toHaveCount(1);await page.getByText('Cards',{exact:true}).click();await page.keyboard.press('f');await expect(page.getByText('Ankara',{exact:true})).toBeVisible();await page.getByText('Lecture',{exact:true}).click();await page.keyboard.press('f');await expect(page.locator('video.lesson')).toHaveJSProperty('paused',false);});
+test('scan',async({page})=>{await page.goto('./');await page.locator('input[accept=".pdf"]').setInputFiles('tests/scan.pdf');await expect(page.getByText('Image-only page')).toBeVisible();await expect(page.getByRole('button',{name:'Highlight'})).toBeDisabled();await page.keyboard.press('ArrowDown');await expect(page.locator('#reader')).not.toHaveJSProperty('scrollTop',0);});
+

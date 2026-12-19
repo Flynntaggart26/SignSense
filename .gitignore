@@ -1,0 +1,7 @@
+node_modules
+dist
+.venv
+data/
+*.csv
+playwright-report/
+test-results/
