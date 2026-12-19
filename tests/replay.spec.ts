@@ -1,0 +1,2 @@
+import {test,expect} from '@playwright/test';
+test('scripted camera-free session',async({page})=>{await page.clock.install();await page.goto('./');await page.getByRole('button',{name:'Start demo'}).click();await page.clock.runFor(6000);await expect(page.locator('mark')).toHaveCount(1);await page.clock.runFor(10000);await expect(page.getByText('Ankara',{exact:true})).toBeVisible();await page.clock.runFor(14000);await expect(page.locator('video.lesson')).toHaveJSProperty('paused',true);await expect(page.getByText('Demo complete')).toBeVisible();});
