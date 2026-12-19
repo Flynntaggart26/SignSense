@@ -29,6 +29,12 @@ def split(df:pd.DataFrame)->tuple[pd.DataFrame,pd.DataFrame]:
     return df[df.session<5].copy(),df[df.session==5].copy()
 
 def fit(df:pd.DataFrame)->dict:
+    if set(df.session)!={1,2,3,4}: raise ValueError('fit accepts development sessions 1 through 4 only')
+    if df.duplicated(['session','trial']).any(): raise ValueError('Duplicate session/trial IDs')
+    if not np.isfinite(df[FEATURES].to_numpy(dtype=float)).all(): raise ValueError('Features must be finite')
+    counts=df.groupby(['session','label']).size()
+    if len(counts)!=20 or not (counts==15).all(): raise ValueError('Development requires 15 examples of every label in each session')
+    if not (df.groupby('session').trial.nunique()==75).all(): raise ValueError('Each development session requires 75 unique trial IDs')
     if set(df.label)!=set(LABELS): raise ValueError('Development data must contain all five labels')
     if not np.isfinite(df[FEATURES].to_numpy(dtype=float)).all(): raise ValueError('Features must be finite')
     X=df[FEATURES].to_numpy(dtype=float);y=df.label.to_numpy();groups=df.session.to_numpy();logo=LeaveOneGroupOut();ranked=[]
@@ -43,4 +49,4 @@ def fit(df:pd.DataFrame)->dict:
     for i,label in enumerate(LABELS):
         index=list(model.classes_).index(label);weights[i]=model.coef_[index];bias[i]=model.intercept_[index]
     print(f'selected={name}; fit on development sessions only')
-    return {'version':1,'labels':LABELS,'mean':scaler.mean_.tolist(),'scale':scaler.scale_.tolist(),'W':weights.tolist(),'b':bias.tolist(),'kind':kind,'selected':name}
+    return {'version':1,'labels':LABELS,'mean':scaler.mean_.tolist(),'scale':scaler.scale_.tolist(),'W':weights.tolist(),'b':bias.tolist(),'kind':kind,'selected':name,'_estimator':model}

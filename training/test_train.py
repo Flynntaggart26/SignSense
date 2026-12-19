@@ -11,6 +11,8 @@ def test_holdout_and_export():
     model=fit(dev)
     assert model['labels']==LABELS and len(model['W'])==5
     assert all(len(row)==63 for row in model['W'])
+    with pytest.raises(ValueError,match='development sessions'):
+        fit(sample_data())
 
 def test_split_rejects_incomplete_or_invalid_trials():
     df=sample_data().query('session < 5')
