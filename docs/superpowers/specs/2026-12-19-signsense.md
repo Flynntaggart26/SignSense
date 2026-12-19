@@ -1,0 +1,13 @@
+# SignSense study controller · design brief
+
+Choose Option A. A student can read a local PDF, review flashcards, watch a local lecture and mark a passage without reaching for the mouse after setup. Build one static page with three workspaces. It controls only its own content. Include a two-page selectable study handout, three related question/answer cards and a short original captioned lecture. Accept user PDF and video files locally. No account, backend or browser extension.
+
+## Operating contract
+
+- Run entirely in the browser with zero cloud inference and zero API costs. Serve static assets from GitHub Pages, including MediaPipe Tasks Vision, WASM, hand model, PDF.js worker and classifier. No external runtime requests, analytics, recording or automatic storage of camera data. Training runs locally in Python.
+- Camera starts only on explicit consent. Use video only. Display mirrored preview and aligned skeleton, predicted pose, confidence, dwell progress and camera state. Stop on explicit stop, hidden page or unmount. After denial, explain retry and preserve keyboard and demo controls.
+- Process one hand using 21 3D landmarks. Target 30+ FPS on a named reference laptop at 640×480. Measure completed inferences separately from display refresh. Report drops and latency. Treat performance and accuracy as measured results.
+- Use five static labels in order neutral, point, fist, palm, pinch. Neutral includes relaxed hands and ordinary writing. Point advances one reading step or card, fist goes back, palm flips the card or toggles video playback, pinch toggles a highlight on the focused PDF passage. Each PDF step focuses and scrolls to one text block. Scans support scrolling only. Unsupported commands do nothing. Provide buttons and keyboard equivalents, a pause switch and adjustable dwell.
+- Require a neutral reset before each action. Missing, ambiguous or stale observations cancel progress. Never let a sustained gesture repeat.
+- Training mode is separate and opt-in. Export only normalized features and anonymous sample metadata by explicit CSV download. Collect 75 independent trials per class across five sessions, including both hands, different distances and lighting. Compare two lightweight classifiers in a notebook, reserve an entire session for final evaluation and export the selected model to JSON. Describe single-person limitations.
+- Offer a labeled 30-second camera-free replay using synthetic landmarks with scripted labels. Distinguish it from live inference. A reviewer should see a highlight, card flip and lecture pause during replay. Publish only public demo assets and model weights after approval.
