@@ -11,7 +11,7 @@ export function features(points:Point[]):number[]|null{
 }
 export function gate(dwellMs=400,onProgress?:(fraction:number)=>void):(p:Prediction|null,ms:number)=>Command|null{
  let armed=false,neutralSince:number|null=null,active:Label|null=null,since=0,last:number|null=null;
- const reset=()=>{active=null;last=null;onProgress?.(0);};
+ const reset=()=>{active=null;onProgress?.(0);};
  return (prediction,ms)=>{
   const valid=prediction!==null&&prediction.score>=.8&&Number.isFinite(ms)&& (last===null||ms-last<=150);
   if(!valid){neutralSince=null;armed=false;reset();last=Number.isFinite(ms)?ms:null;return null;}
