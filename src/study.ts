@@ -201,7 +201,8 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
    if (section === 'Lecture') q('#hint').textContent = 'Local video';
  };
  q<HTMLInputElement>('#pdf-file').onchange=e=>{const f=(e.target as HTMLInputElement).files?.[0];if(f){if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=URL.createObjectURL(f);void openPdf(pdfUrl);}};
- window.addEventListener('pagehide',()=>{releasePdf();if(pdfUrl)URL.revokeObjectURL(pdfUrl);if(videoUrl)URL.revokeObjectURL(videoUrl);});
+ window.addEventListener('pagehide',event=>{releasePdf();if(event.persisted){video.pause();return;}if(pdfUrl)URL.revokeObjectURL(pdfUrl);if(videoUrl)URL.revokeObjectURL(videoUrl);});
+ window.addEventListener('pageshow',event=>{if(event.persisted)void openPdf(pdfUrl??'./demo/notes.pdf');});
  resets.set(root,async()=>{setTab('PDF');card=0;face=false;q('#card-text').textContent=cards[0][0];q('#card-count').textContent='CARD 1 OF 3';q('#reader').scrollTop=0;if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=undefined;q<HTMLInputElement>('#pdf-file').value='';const pdfReady=openPdf('./demo/notes.pdf');video.pause();video.poster=originalPoster;video.append(track);caption.textContent=originalCaption;if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl=undefined;q<HTMLInputElement>('#video-file').value='';video.src='./demo/lesson.mp4';video.load();video.currentTime=0;return await pdfReady;});
  void openPdf('./demo/notes.pdf');
  return dispatch;
