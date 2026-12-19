@@ -18,7 +18,7 @@ test('steps through text, a scan and text in both directions', async ({page}) =>
   await expect(highlight).toBeDisabled();
   await page.keyboard.press('h');
   await expect(page.locator('mark')).toHaveText('Before scan');
-  await page.keyboard.press('ArrowDown');
+  for(let i=0;i<50 && await current.getAttribute('data-page')==='2';i++) await page.keyboard.press('ArrowDown');
   await expect(current).toHaveText('After scan');
   await expect(highlight).toBeEnabled();
   await page.keyboard.press('h');
@@ -26,7 +26,7 @@ test('steps through text, a scan and text in both directions', async ({page}) =>
   await page.keyboard.press('ArrowUp');
   await expect(current).toHaveAttribute('data-page', '2');
   await expect(highlight).toBeDisabled();
-  await page.keyboard.press('ArrowUp');
+  for(let i=0;i<50 && await current.getAttribute('data-page')==='2';i++) await page.keyboard.press('ArrowUp');
   await expect(current).toHaveText('Before scan');
   await expect(highlight).toBeEnabled();
 });

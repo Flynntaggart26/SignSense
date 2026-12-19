@@ -1,4 +1,5 @@
 import {mountAccess,shortcut} from './access';
+import {mountReader} from './reader';
 import {available} from './actions';
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -43,9 +44,8 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
  root.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>setTab((b as HTMLElement).dataset.tab!)));
 
  const host = q('#reader');
- type Step = {element: HTMLElement, scan: boolean};
- const steps: Step[] = [];
- let current = 0;
+ const reader = mountReader(host);
+ let generation=0;
  let task: PDFDocumentLoadingTask | undefined;
  let observer: IntersectionObserver | undefined;
  const renders = new Map<HTMLCanvasElement, RenderTask>();
@@ -53,19 +53,8 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
    root.dataset.markable = String(enabled);
    q<HTMLButtonElement>('#mark').disabled = !enabled || root.dataset.collecting === 'true';
  };
- const focusStep = (index: number, scroll = true) => {
-   const step = steps[index];
-   if (!step) return;
-   steps[current]?.element.classList.remove('focused');
-   current = index;
-   step.element.classList.add('focused');
-   setMarkable(!step.scan);
-   if (scroll) {
-     if (step.scan) host.scrollTop = step.element.offsetTop;
-     else step.element.scrollIntoView({block:'nearest'});
-   }
- };
  const releasePdf = () => {
+   generation++;
    observer?.disconnect();
    observer = undefined;
    for (const render of renders.values()) render.cancel();
@@ -74,8 +63,6 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
    const previous = task;
    task = undefined;
    if (previous) void previous.destroy().catch(() => {});
-   steps.length = 0;
-   current = 0;
    setMarkable(false);
    host.replaceChildren();
  };
@@ -150,26 +137,33 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
        label.textContent = 'Image-only page';
        label.className = 'scan-label';
        host.append(label);
-       const index = steps.push({element:canvas, scan:true}) - 1;
-       canvas.tabIndex = 0;
+       const limitation=document.createElement('p');
+       limitation.className='scan-limitations';
+       limitation.textContent='Text extraction is unavailable. This page cannot be reflowed or highlighted.';
+       host.append(limitation);
+       canvas.dataset.passage = `${generation}:${n}:1`;
+       canvas.dataset.scan = 'true';
+       canvas.tabIndex = -1;
        canvas.setAttribute('aria-label', 'Image-only page ' + n);
-       canvas.onfocus = canvas.onclick = () => focusStep(index);
+       canvas.onfocus = canvas.onclick = () => reader.go(canvas.dataset.passage!);
      } else {
+       canvas.setAttribute('aria-hidden','true');
+       let ordinal=0;
        const layer = document.createElement('div');
        layer.className = 'text-lines';
        for (const [,parts] of [...grouped.entries()].sort((a,b) => b[0]-a[0])) {
          const p = document.createElement('p');
          p.textContent = parts.join(' ');
-         p.tabIndex = 0;
+         p.tabIndex = -1;
          p.dataset.page = String(n);
-         const index = steps.push({element:p, scan:false}) - 1;
-         p.dataset.line = String(index);
-         p.onfocus = p.onclick = () => focusStep(index);
+         p.dataset.passage = `${generation}:${n}:${++ordinal}`;
+         p.dataset.line = String(ordinal-1);
+         p.onfocus = p.onclick = () => reader.go(p.dataset.passage!);
          layer.append(p);
        }
        host.append(layer);
      }
-     if (n === 1) focusStep(0, false);
+     if (n === 1) reader.go(host.querySelector<HTMLElement>('[data-passage]')!.dataset.passage!);
    }
    return true;
  };
@@ -192,12 +186,12 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
  const dispatch = (command: Command) => {
    if (root.dataset.collecting === 'true') return;
    if (section === 'PDF') {
-     const step = steps[current];
+     const selected=host.querySelector<HTMLElement>('[aria-current=true]');
+     const step = selected?{element:selected,scan:selected.dataset.scan==='true'}:undefined;
      if (!step) return;
      if (command === 'next' || command === 'back') {
        const delta = command === 'next' ? 1 : -1;
-       if (steps[current + delta]) focusStep(current + delta);
-       else if (step.scan) host.scrollBy({top:delta * host.clientHeight * .8, behavior:'smooth'});
+       reader.move(delta);
      }
      if (command === 'mark' && !step.scan) {
        const el = step.element;

@@ -235,3 +235,10 @@ dialog label { display:flex;align-items:center;gap:1rem;margin-block:1rem; }
 @media(forced-colors:active) { :focus-visible { outline:3px solid Highlight; } button { border:1px solid ButtonText; } }
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none !important;transition:none !important;scroll-behavior:auto !important; } }
 .high-contrast mark { text-decoration: underline double; text-underline-offset: .2em; }
+.reader-controls{display:flex;flex-wrap:wrap;gap:.5rem;padding:.5rem;align-items:center}
+.reader-controls label{display:flex;align-items:center;gap:.25rem}
+.workspace:has(#reader[hidden]) .reader-controls{display:none}
+#reader.reading-view .pdf-page[aria-hidden=true]{display:none}
+#reader.reading-view .text-lines{font-size:var(--reading-size,1rem);line-height:var(--reading-spacing,1.5);max-width:100%;overflow-wrap:anywhere}
+#reader.reading-view .text-lines p{font-size:inherit;line-height:inherit;max-width:100%;white-space:normal}
+@media(prefers-reduced-motion:reduce){#reader{scroll-behavior:auto}}

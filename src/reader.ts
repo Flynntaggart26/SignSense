@@ -1,0 +1,29 @@
+import {announce} from './actions';
+export type Passage={id:string,page:number,text:string,scan:boolean};
+export type Reader={current:()=>Passage|null,go:(id:string)=>boolean,move:(delta:1|-1)=>void,view:(mode:'original'|'reading')=>void};
+export function mountReader(host:HTMLElement):Reader {
+ const root=host.closest<HTMLElement>('#app')??host.parentElement!;
+ const elements=()=>Array.from(host.querySelectorAll<HTMLElement>('[data-passage]'));
+ const selected=()=>host.querySelector<HTMLElement>('[aria-current=true]');
+ const bounds=(el:HTMLElement)=>{const top=el.getBoundingClientRect().top-host.getBoundingClientRect().top+host.scrollTop;return [top,Math.max(top,top+el.getBoundingClientRect().height-host.clientHeight)];};
+ const go=(id:string)=>{
+  const el=elements().find(e=>e.dataset.passage===id);if(!el)return false;
+  for(const p of elements()){const active=p===el;p.classList.toggle('focused',active);p.tabIndex=active?0:-1;if(active)p.setAttribute('aria-current','true');else p.removeAttribute('aria-current');}
+  const scan=el.dataset.scan==='true';root.dataset.markable=String(!scan);
+  const mark=root.querySelector<HTMLButtonElement>('#mark');if(mark)mark.disabled=scan||root.dataset.collecting==='true';
+  if(scan)host.scrollTop=bounds(el)[0];else el.scrollIntoView({block:'nearest',behavior:'instant'});
+  announce(root,`Page ${el.dataset.page}. ${scan?'Scanned image. Text extraction and highlighting unavailable.':el.textContent??''}`);
+  return true;
+ };
+ const view=(mode:'original'|'reading')=>{host.classList.toggle('reading-view',mode==='reading');const el=selected();if(el)go(el.dataset.passage!);};
+ const controls=document.createElement('div');controls.className='reader-controls';controls.innerHTML='<button type="button">Original view</button><button type="button">Reading view</button><label>Text size <select><option value="100">100%</option><option value="125">125%</option><option value="150">150%</option><option value="200">200%</option></select></label><label>Line spacing <select><option value="1.5">1.5</option><option value="2">2</option></select></label>';
+ host.before(controls);
+ const buttons=controls.querySelectorAll('button');buttons[0].onclick=()=>view('original');buttons[1].onclick=()=>view('reading');
+ const selects=controls.querySelectorAll('select');selects[0].onchange=()=>{host.style.setProperty('--reading-size',`${Number(selects[0].value)/100}rem`);selected()?.scrollIntoView({block:'nearest',behavior:'instant'});};selects[1].onchange=()=>{host.style.setProperty('--reading-spacing',selects[1].value);selected()?.scrollIntoView({block:'nearest',behavior:'instant'});};
+ return {go,view,current:()=>{const el=selected();return el?{id:el.dataset.passage!,page:Number(el.dataset.page),text:el.textContent??'',scan:el.dataset.scan==='true'}:null;},move:delta=>{
+  const el=selected();if(!el)return;
+  if(el.dataset.scan==='true'){const [top,bottom]=bounds(el);const target=Math.max(top,Math.min(bottom,host.scrollTop+delta*host.clientHeight*.8));if(Math.abs(target-host.scrollTop)>1){host.scrollTop=target;return;}}
+  const next=elements()[elements().indexOf(el)+delta];if(next){go(next.dataset.passage!);if(delta<0&&next.dataset.scan==='true')host.scrollTop=bounds(next)[1];}
+ }};
+}
+
