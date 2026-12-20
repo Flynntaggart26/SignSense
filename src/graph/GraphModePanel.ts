@@ -119,6 +119,8 @@ export function mountGraph(host: HTMLElement): {
         engine.cue(p); vibrateGraph(p.kind === 'intersection' ? [40, 40, 40] : p.kind === 'root' ? 40 : 60, q<HTMLInputElement>('#graph-haptics').checked); if (pendingCues.length)
         cueTimer = setTimeout(flush, 120); }; cueTimer = setTimeout(flush, 0); };
     const playback = createPlayback((x, done) => { move(x, 'play'); if (done) {
+        clearCueQueue();
+        engine.stop();
         q<HTMLButtonElement>('#graph-play').disabled = false;
         q<HTMLButtonElement>('#graph-stop').disabled = true;
     } });
@@ -128,11 +130,11 @@ export function mountGraph(host: HTMLElement): {
         if (liveTimer)
             clearTimeout(liveTimer);
         liveTimer = undefined;
-        live.textContent = q('#graph-value').textContent;
+        live.textContent = [q('#graph-value').textContent, q('#graph-summary').textContent].filter(Boolean).join('. ');
         lastLiveAt = now;
     }
     else if (!liveTimer) {
-        liveTimer = setTimeout(() => { liveTimer = undefined; live.textContent = q('#graph-value').textContent; lastLiveAt = performance.now(); }, 500 - (now - lastLiveAt));
+        liveTimer = setTimeout(() => { liveTimer = undefined; live.textContent = [q('#graph-value').textContent, q('#graph-summary').textContent].filter(Boolean).join('. '); lastLiveAt = performance.now(); }, 500 - (now - lastLiveAt));
     } };
     const update = (x: number, source: Input) => { if (!plot)
         return; const b = plot.bounds, c = curve.value as Curve, y = sample(plot, c, x); slider.value = String(x); const other = c === 'f' ? 'g' : 'f', otherY = g.value.trim() ? sample(plot, other, x) : null; q('#graph-value').textContent = `x = ${x.toFixed(3)} · f(x) = ${c === 'f' ? (y === null ? 'Undefined' : y.toFixed(3)) : (otherY === null ? 'Undefined' : otherY.toFixed(3))}${g.value.trim() ? ` · g(x) = ${c === 'g' ? (y === null ? 'Undefined' : y.toFixed(3)) : (otherY === null ? 'Undefined' : otherY.toFixed(3))}` : ''}`; const pts = plot.points.filter(p => p.curve === c || p.curve === 'both'); const near = pts.slice().sort((a, z) => Math.abs(a.x - x) - Math.abs(z.x - x))[0]; const epsilon = (b.xMax - b.xMin) * 1e-6, delta = near ? near.x - x : 0, kind = near?.kind === 'min' ? 'minimum' : near?.kind === 'max' ? 'maximum' : near?.kind ?? 'critical point'; const coordinate = near ? `(${near.x.toFixed(3)}, ${near.y.toFixed(3)})` : ''; const summary = near ? (Math.abs(delta) <= epsilon ? `At ${kind} ${coordinate} · current position` : `Nearest ${kind} at ${coordinate} · ${delta > 0 ? 'ahead' : 'behind'} by ${Math.abs(delta).toFixed(3)}`) : 'No detected critical points in this view.'; q('#graph-summary').textContent = [summary, ...plot.notes].filter(Boolean).join(' '); q<HTMLOListElement>('#graph-points').replaceChildren(...pts.map(p => { const li = document.createElement('li'); li.textContent = `${p.kind}: (${p.x.toFixed(4)}, ${p.y.toFixed(4)})`; return li; })); draw(canvas, plot, x, c); if (previousX !== undefined) {
@@ -188,7 +190,7 @@ export function mountGraph(host: HTMLElement): {
         const root = document.querySelector<HTMLElement>('#app');
         const target = event.target instanceof Element ? event.target : null;
         const editable = target?.closest('input:not([type="range"]),textarea,select,[contenteditable="true"]');
-        if (event.key.toLowerCase() === 'c' && !event.repeat && !event.ctrlKey && !event.altKey && !event.metaKey && !event.isComposing && !editable && root?.dataset.mode === 'GRAPH_MODE' && root.dataset.studyShortcuts !== 'false')
+        if (event.key.toLowerCase() === 'c' && !event.repeat && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && !event.isComposing && !editable && root?.dataset.mode === 'GRAPH_MODE' && root.dataset.studyShortcuts !== 'false')
             q<HTMLButtonElement>('#graph-head-calibrate').click();
         if (root?.dataset.mode !== 'GRAPH_MODE' || root.dataset.switchActive === 'true' || editable || event.ctrlKey || event.altKey || event.metaKey || event.isComposing)
             return;
@@ -227,7 +229,7 @@ export function mountGraph(host: HTMLElement): {
     window.addEventListener('pagehide', () => stopTransient());
     document.addEventListener('visibilitychange', visibility);
     let loaded = false;
-    const load = async () => { const b: Bounds = { xMin: +q<HTMLInputElement>('#graph-xmin').value, xMax: +q<HTMLInputElement>('#graph-xmax').value, yMin: +q<HTMLInputElement>('#graph-ymin').value, yMax: +q<HTMLInputElement>('#graph-ymax').value }; const error = q('#graph-error'); q<HTMLButtonElement>('#graph-play').disabled = true; try {
+    const load = async () => { const b: Bounds = { xMin: +q<HTMLInputElement>('#graph-xmin').value, xMax: +q<HTMLInputElement>('#graph-xmax').value, yMin: +q<HTMLInputElement>('#graph-ymin').value, yMax: +q<HTMLInputElement>('#graph-ymax').value }; const error = q('#graph-error'); playback.stop(); clearCueQueue(); engine.stop(); q<HTMLButtonElement>('#graph-play').disabled = true; q<HTMLButtonElement>('#graph-stop').disabled = true; try {
         const source: Source = csvRows ? { rows: csvRows } : { f: f.value, ...(g.value.trim() ? { g: g.value.trim() } : {}) };
         const next = await analyzer.run(source, b);
         plot = next;
@@ -245,6 +247,7 @@ export function mountGraph(host: HTMLElement): {
         update(+slider.value, 'point');
     }
     catch (e) {
+        engine.stop();
         if ((e as Error).name !== 'AbortError') {
             error.textContent = `Unable to plot: ${(e as Error).message}`;
             error.hidden = false;
@@ -313,8 +316,8 @@ export function mountGraph(host: HTMLElement): {
         draw(canvas, plot, +slider.value, curve.value as Curve); });
     ro.observe(canvas);
     return { enter: () => { q<HTMLElement>('#graph-title').focus(); if (!loaded)
-            void load(); }, leave: () => { stopHead(); q<HTMLButtonElement>('#graph-stop').click(); try {
-            navigator.vibrate?.(0);
+            void load(); }, leave: () => { stopTransient(); try {
+        navigator.vibrate?.(0);
         }
         catch { } if (liveTimer)
             clearTimeout(liveTimer); liveTimer = undefined; if (cueTimer)

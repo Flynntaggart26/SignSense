@@ -29,6 +29,7 @@ test('one owner, same reader',async({page})=>{
 test('graph controls work after leaving and entering again',async({page})=>{
  await page.goto('./');const toggle=page.getByRole('button',{name:'Graph exploration',exact:true});await toggle.click();
  await expect(page.locator('#graph-value')).toContainText('f(x) = -4.000',{timeout:15000});
+ await expect(page.locator('#graph-live')).toContainText('minimum');
  await page.locator('#graph-title').focus();await page.keyboard.press('Space');
  await expect(page.locator('#graph-stop')).toBeEnabled({timeout:5000});
  await page.getByRole('button',{name:'Stop',exact:true}).click();
@@ -64,9 +65,33 @@ test('hiding the page stops manual graph audio even when Stop is disabled',async
  });
  await page.goto('./');await page.getByRole('button',{name:'Graph exploration'}).click();
  await expect(page.locator('#graph-value')).toContainText('f(x)');
- await page.getByRole('button',{name:'Enable sound'}).click();await expect(page.getByRole('button',{name:'Sound enabled'})).toBeVisible();
+ await page.locator('#graph-sound').click();await expect(page.getByRole('button',{name:'Sound enabled'})).toBeVisible();
  await expect(page.getByRole('button',{name:'Stop'})).toBeDisabled();
  await expect.poll(()=>page.evaluate(()=>Number((window as unknown as {__graphGains:{gain:{value:number}}[]}).__graphGains[0].gain.value))).toBeGreaterThan(0);
+ await page.locator('#graph-title').focus();await page.keyboard.press('m');await expect(page.locator('#reader')).toBeVisible();
+ await expect.poll(()=>page.evaluate(()=>Number((window as unknown as {__graphGains:{gain:{value:number}}[]}).__graphGains[0].gain.value))).toBe(0);
+ await page.keyboard.press('m');await expect(page.locator('#graph-value')).toContainText('f(x)');
+ await page.locator('#graph-sound').click();await expect(page.getByRole('button',{name:'Sound enabled'})).toBeVisible();
+ await expect.poll(()=>page.evaluate(()=>Number((window as unknown as {__graphGains:{gain:{value:number}}[]}).__graphGains[0].gain.value))).toBeGreaterThan(0);
  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'))});
+ await expect.poll(()=>page.evaluate(()=>Number((window as unknown as {__graphGains:{gain:{value:number}}[]}).__graphGains[0].gain.value))).toBe(0);
+});
+
+test('natural playback completion silences the final sustained note',async({page})=>{
+ test.setTimeout(45000);
+ await page.addInitScript(()=>{
+  class Parameter {value=0;cancelScheduledValues(_at:number){}setValueAtTime(value:number,_at:number){this.value=value}linearRampToValueAtTime(value:number,_at:number){this.value=value}setTargetAtTime(value:number,_at:number,_constant:number){this.value=value}}
+  class Gain {gain=new Parameter();connect(target:unknown){return target}disconnect(){}}
+  class Oscillator {frequency=new Parameter();type:OscillatorType='sine';onended:(()=>void)|null=null;connect(target:unknown){return target}start(){}stop(){}disconnect(){}}
+  const gains:Gain[]=[];
+  class FakeAudioContext {state='running';currentTime=1;destination={};resume(){}close(){this.state='closed'}createGain(){const node=new Gain();gains.push(node);return node}createOscillator(){return new Oscillator()}createStereoPanner(){return {pan:new Parameter(),connect:(target:unknown)=>target,disconnect(){}}}}
+  (window as unknown as {AudioContext:typeof AudioContext;__graphGains:Gain[]}).AudioContext=FakeAudioContext as unknown as typeof AudioContext;
+  (window as unknown as {__graphGains:Gain[]}).__graphGains=gains;
+ });
+ await page.goto('./');await page.getByRole('button',{name:'Graph exploration'}).click();
+ await expect(page.getByRole('button',{name:'Play graph'})).toBeEnabled();
+ await page.getByRole('button',{name:'Play graph'}).click();
+ await expect.poll(()=>page.evaluate(()=>Number((window as unknown as {__graphGains:{gain:{value:number}}[]}).__graphGains[0].gain.value))).toBeGreaterThan(0);
+ await expect(page.getByRole('button',{name:'Stop'})).toBeDisabled({timeout:10000});
  await expect.poll(()=>page.evaluate(()=>Number((window as unknown as {__graphGains:{gain:{value:number}}[]}).__graphGains[0].gain.value))).toBe(0);
 });

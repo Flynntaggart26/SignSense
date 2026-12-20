@@ -63,7 +63,8 @@ test('C calibrates from headings and buttons only when Study shortcuts are enabl
  });
  await page.goto('./');await page.getByRole('button',{name:'Graph exploration'}).click();await expect(page.locator('#graph-value')).toContainText('f(x)');
  await page.getByRole('button',{name:'Enable head control'}).click();await expect(page.getByRole('button',{name:'Calibrate'})).toBeEnabled({timeout:10000});
- await page.locator('#graph-title').focus();await page.keyboard.press('c');await expect(page.locator('#graph-head-status')).toContainText('Calibrated.');
+ await page.locator('#graph-title').focus();await page.keyboard.press('Shift+c');await expect(page.locator('#graph-head-status')).toContainText('Camera on.');
+ await page.keyboard.press('c');await expect(page.locator('#graph-head-status')).toContainText('Calibrated.');
  await page.getByRole('button',{name:'Access'}).click();await page.getByLabel('Study shortcuts').uncheck();await page.getByRole('button',{name:'Close'}).click();
  await page.locator('#graph-head-disable').focus();await page.keyboard.press('c');await expect(page.locator('#graph-head-status')).toHaveText('Calibrated. Recalibrate any time your position changes.');
 });

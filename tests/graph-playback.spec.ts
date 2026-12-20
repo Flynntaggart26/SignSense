@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 test('graph scan is explicit, lasts 3500ms and can be stopped',async({page})=>{
+ test.setTimeout(60000);
  await page.goto('./');await page.keyboard.press('m');
  await expect(page.getByRole('button',{name:'Play graph'})).toBeEnabled();await expect(page.getByRole('slider',{name:'X position'})).toHaveValue('0');
  await page.getByRole('button',{name:'Play graph'}).click();await expect(page.getByRole('button',{name:'Stop'})).toBeEnabled();
@@ -19,4 +20,14 @@ test('direct canvas movement stops graph playback',async({page})=>{
  await expect(page.getByRole('button',{name:'Stop'})).toBeDisabled();
  const slider=page.getByRole('slider',{name:'X position'});const chosen=await slider.inputValue();
  await page.waitForTimeout(500);await expect(slider).toHaveValue(chosen);
+});
+
+test('keyboard and point navigation stop graph playback',async({page})=>{
+ await page.goto('./');await page.getByRole('button',{name:'Graph exploration'}).click();
+ await expect(page.getByRole('button',{name:'Play graph'})).toBeEnabled();
+ await page.getByRole('button',{name:'Play graph'}).click();await expect(page.getByRole('button',{name:'Stop'})).toBeEnabled();
+ await page.getByRole('button',{name:'Next point',exact:true}).click();await expect(page.getByRole('button',{name:'Stop'})).toBeDisabled();
+ await page.getByRole('button',{name:'Play graph'}).click();await expect(page.getByRole('button',{name:'Stop'})).toBeEnabled();
+ const slider=page.getByRole('slider',{name:'X position'});await slider.focus();await page.keyboard.press('ArrowRight');
+ await expect(page.getByRole('button',{name:'Stop'})).toBeDisabled();
 });
