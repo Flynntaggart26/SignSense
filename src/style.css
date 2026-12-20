@@ -165,6 +165,8 @@ kbd { margin-left: 3px; padding: 2px 4px; border: 1px solid #d8d4c9; border-radi
   .workspace-top { padding: 12px 14px; }
 }
 @media (max-width: 680px) {
+  .workbench, .workspace, .sidebar-section, .workspace-nav { min-width: 0; max-width: 100%; }
+  .workspace-nav { width: 100%; }
   .shell { padding: 15px 15px 32px; }
   .topbar { min-height: 41px; }
   .brand-mark { width: 35px; height: 35px; }
@@ -256,3 +258,5 @@ dialog label { display:flex;align-items:center;gap:1rem;margin-block:1rem; }
 .lecture-tools{display:grid;gap:.75rem;margin-top:1rem}.lecture-tools #transcript{max-height:18rem;overflow:auto;scrollbar-gutter:stable}.lecture-tools #transcript button{text-align:left;width:100%;min-height:2.75rem}.lecture-tools #transcript [aria-current=true]{outline:2px solid currentColor;outline-offset:2px}.lecture-tools label{display:grid;gap:.35rem}
 
 .switch-panel{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.5rem;border:1px solid var(--line);border-radius:.75rem;background:var(--paper)}.switch-panel #switch-choice{min-width:6rem;font-weight:700;margin:0}.switch-candidate{outline:3px solid #8a4b00!important;outline-offset:3px!important;box-shadow:0 0 0 5px #fff!important}.switch-panel button,.switch-panel select{min-height:2.75rem}@media(max-width:600px){.switch-panel{align-items:stretch}.switch-panel>*{flex:1 1 45%}}
+
+:root{--muted:#555d54;--copper:#88442c}.nav-icon{color:#754023}kbd{color:#51574f}.session-meta{color:#555d54}

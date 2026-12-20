@@ -1,0 +1,9 @@
+import {test,expect} from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+test('narrow desk audit across workspaces',async({page})=>{
+ await page.setViewportSize({width:320,height:640});await page.emulateMedia({reducedMotion:'reduce'});await page.goto('./');await expect(page.locator('#reader canvas.pdf-page[data-rendered=true]').first()).toBeVisible();
+ for(const tab of ['PDF','Cards','Lecture']){await page.locator(`[data-tab=${tab}]`).click();const widths=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll<HTMLElement>('body *')].filter(e=>{const r=e.getBoundingClientRect();return r.right>innerWidth+1&&getComputedStyle(e).position!=='fixed'}).slice(0,8).map(e=>({tag:e.tagName,id:e.id,class:e.className,right:Math.round(e.getBoundingClientRect().right)}))}));expect(widths.scroll,JSON.stringify(widths)).toBeLessThanOrEqual(widths.width);const result=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze();expect(result.violations).toEqual([]);}
+});
+test('dialog and paused switch states remain named',async({page})=>{
+ await page.goto('./');await expect(page.locator('#reader canvas.pdf-page[data-rendered=true]').first()).toBeVisible();await page.getByRole('button',{name:'Access',exact:true}).click();let result=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze();expect(result.violations).toEqual([]);await page.getByRole('button',{name:'Close',exact:true}).click();await page.getByRole('button',{name:'Start switch control',exact:true}).click();await page.keyboard.press('Escape');result=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze();expect(result.violations).toEqual([]);
+});

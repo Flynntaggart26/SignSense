@@ -10,7 +10,7 @@ npm run prepare:vision
 npm run dev
 ```
 
-Open the Vite URL shown in the terminal. Use PDF, Cards, and Lecture to switch workspaces. Keyboard shortcuts are Down/Up to move, F to flip or play/pause, and H to highlight. Local PDFs and videos can be opened through the file controls.
+Open the Vite URL shown in the terminal. Use PDF, Cards, and Lecture to switch workspaces. Keyboard shortcuts are Down/Up to move, F to flip or play/pause, and H to highlight. Local PDFs and videos can be opened through the file controls. The Access dialog contains reading preferences and single-switch controls. The switch flow uses a held Space press to select the currently announced option; Escape pauses it.
 
 The Start camera button requests permission only after it is pressed. Stop, hiding the tab, or closing the page stops the camera tracks. If permission is denied, buttons and keyboard controls remain available. The camera preview uses local MediaPipe Tasks Vision assets and requests no remote inference service.
 
@@ -22,7 +22,9 @@ Install the pinned Python tools in `training/requirements.txt`, place collected 
 
 ## Camera-free demo
 
-Start demo runs a scripted 30-second walkthrough with synthetic landmarks and labels. It uses the independent gesture gate and makes no camera request. The status identifies it as simulation. Stop demo cancels the sequence.
+Start demo runs a scripted walkthrough in an isolated sample workspace. It uses synthetic landmarks and labels, requests no camera, and shows a persistent Stop preview control. The original study workspace is restored when the preview ends.
+
+For a reproducible accessibility walkthrough, see the [timed demo](docs/presentation/demo.md), [feedback protocol](docs/presentation/feedback.md), and [evidence and limitations](docs/presentation/evidence.md).
 
 ## Tests and static artifact
 

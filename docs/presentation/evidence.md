@@ -1,0 +1,28 @@
+# Accessibility evidence
+
+This is a record of checks, not a conformance claim. Automated browser checks cannot establish that the product works for every person or assistive setup. Update the build, date, and rows after each rehearsal.
+
+| Build / date | OS and browser | Input | Task | Expected | Observed | Issue / retest | Claim status |
+|---|---|---|---|---|---|---|---|
+| Working tree / 2026-12-19 | Windows; Playwright Chromium | Mouse test driver; viewport 320×640; reduced motion | Visit PDF, Cards, Lecture; inspect axe WCAG 2.0 A/AA, 2.1 A/AA, 2.2 AA tags | No horizontal page overflow or axe violations | Automated audit passed after mobile width, contrast, and accessible-name fixes | Retested `tests/access-audit.spec.ts`, 2/2 passed | Automated result only |
+| Working tree / 2026-12-19 | Windows; Playwright Chromium | Browser keyboard; Space emulation | Run the switch selection workflow; pause and resume | Selection remains stable; Pause releases Space; core flow completes | Browser flow passed, including saved passage, Make card, Save card, Flip, and return | `tests/switch.spec.ts` and `tests/switch.test.ts` passed | Emulation only; no hardware claim |
+| Working tree / 2026-12-19 | Windows; Playwright Chromium | Keyboard | Open Access dialog and pause switch | Dialog controls remain named; paused state is usable | Axe checks passed | `tests/access-audit.spec.ts` | Automated result only |
+| Working tree / 2026-12-19 | Windows; Vitest | Unit tests | Exercise gesture, camera, collection, prediction, and switch logic | Assertions pass; missing model parity is reported as skipped | 18 passed, 1 skipped | `npm test` | Automated result only; skipped model parity is not a pass |
+| Working tree / 2026-12-19 | Windows; Playwright Chromium | Browser automation | Exercise study, mark recovery, recall, transcript, switch, camera lifecycle, privacy, preview, and accessibility | All browser regressions pass | 38/38 passed with two workers on `PW_PORT=5207` after final T6/T8 fixes; default 5181 was occupied | `npx playwright test --config=playwright.config.ts --workers=2` | Automated result only |
+| Working tree / 2026-12-19 | Windows; TypeScript / Vite | Build | Type-check and produce the static site | Build completes | Passed | `npm run build` | Build evidence only |
+| Working tree / 2026-12-19 | Windows; Python 3.12 in `.venv` | Training test runner | Check training data validation helpers | All tests pass | 2/2 passed | `.venv/Scripts/python.exe -m pytest training/test_train.py` | Automated result only |
+| Working tree / 2026-12-19 | Windows; Playwright Chromium; Vite preview | Browser automation | Load the production build from `/signsense/`, render the bundled PDF, open Cards | Relative assets load and workspace navigation works without page errors | Passed; 1/1 | Temporary `subpath-preview.spec.ts` rehearsal against nested built files | Local path rehearsal only |
+| Working tree / 2026-12-19 | Windows; Playwright Chromium; Vite preview | Space emulation | Three fresh production sessions: save source, save/review a card, return, pause, run and stop preview | Core flow completes, source mark survives preview, no external requests | Three consecutive rehearsals passed with external requests blocked | Temporary production rehearsal test on `/signsense/` | Emulation only; hardware switch remains untested |
+| Not run | Windows; NVDA + Chromium | Screen reader | Navigate workspaces, dialog, saved passages, transcript and switch states | Names, structure, status and focus are announced without misleading duplication | Untested | Schedule a manual session | No claim |
+| Not run | macOS; VoiceOver + Safari | Screen reader | Complete the same study and recovery tasks | Equivalent task completion and understandable announcements | Untested | Schedule a manual session | No claim |
+| Not run | Not recorded | Hardware switch | Complete a recall task and pause scanning | Reliable selection and recovery | Untested | Test with a participant who chooses this input | No claim |
+| Not run | Windows; Chromium | Keyboard | Check forced colors and visible focus | Controls and candidate state remain perceivable | Untested | Manual forced-colors rehearsal | No claim |
+| Automated only | Windows; Playwright Chromium | Keyboard / viewport | Reduced motion at narrow viewport | No forced animation or horizontal page overflow | Reduced-motion emulation and 320px viewport passed | Audit does not verify all animation or zoom behavior | Limited |
+| Not run | Not recorded | 200% text; 400% zoom | Complete reader, cards and lecture tasks | Reflow without loss of controls or content | Untested | Manual zoom checks required | No claim |
+| Not run | Not recorded | Touch | Use workspace controls and study flow | Comfortable targets and complete flow | Untested | Manual touch session required | No claim |
+
+## Scope and limitations
+
+The camera-free sample workflow is separate from live head input. No trained classifier is included, so live gesture actions remain disabled. PDF extraction may omit text or alter reading order, and scanned pages cannot be highlighted. Keyboard and switch key emulation do not establish hardware switch performance. Reduced-motion emulation and axe checks do not replace manual assistive technology sessions. Do not claim universal access, live sign recognition, a particular frame rate, or clinical benefit.
+
+Before a release or public demonstration, require a clean production build, passing core tests, no unresolved critical study barriers on the demonstrated path, and three consecutive rehearsals from a fresh session. Record manual checks separately. Missing-model parity skips are not passes.
