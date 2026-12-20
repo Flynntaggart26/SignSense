@@ -8,6 +8,8 @@ test('real worker, fake mic, preserved study',async({page})=>{
  await page.locator('#sound-dev-trial').check();
  await page.getByRole('button',{name:'Start listening'}).click();
  await expect(page.locator('#sound-state')).toHaveText('Listening',{timeout:120000});
+ await page.getByRole('button',{name:'Collapse settings'}).click();
+ await expect(page.locator('.sound-panel')).toBeVisible();await expect(page.getByRole('button',{name:'Stop listening'})).toBeVisible();
  await page.getByRole('button',{name:'Stop listening'}).click();
  await expect(page.locator('#sound-state')).toHaveText('Stopped');
  await expect(page.locator('#mark')).toHaveAttribute('aria-pressed','true');

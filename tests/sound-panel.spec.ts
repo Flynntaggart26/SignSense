@@ -25,8 +25,16 @@ test('live categories require an opt-in trial and Stop stays outside collapsed s
  await page.locator('#sound-dev-trial').check();await expect(start).toBeEnabled();
  await page.locator('.sound-category[value="bell"]').uncheck();
  await expect(page.locator('.sound-category:checked')).toHaveCount(1);
- await page.locator('#sound-toggle').click();
- await expect(page.getByRole('button',{name:'Stop listening'})).toBeVisible();
- await expect(start).toBeHidden();
+ await expect(page.getByRole('button',{name:'Close sound alerts'})).toBeVisible();
+ await expect(start).toBeVisible();
+ await expect(page.locator('#sound-state')).toHaveText('Microphone off');
+});
+
+test('idle sound panel can close and reopen without affecting study',async({page})=>{
+ await page.goto('./');await page.getByRole('button',{name:'Sound alerts',exact:true}).click();
+ await page.getByRole('button',{name:'Close sound alerts'}).click();
+ await expect(page.locator('.sound-panel')).toBeHidden();
+ await page.getByRole('button',{name:'Sound alerts',exact:true}).click();
+ await expect(page.locator('.sound-panel')).toBeVisible();
  await expect(page.locator('#sound-state')).toHaveText('Microphone off');
 });

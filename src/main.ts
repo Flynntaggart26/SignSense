@@ -14,10 +14,10 @@ const app=document.querySelector<HTMLElement>('#app')!;
 const workspace=app.querySelector<HTMLElement>('.workspace')!;
 const sound=mountSound(workspace);
 const soundController=mountSoundController(app,sound);
-const soundOpen=document.createElement('button');soundOpen.id='sound-open';soundOpen.type='button';soundOpen.dataset.action='sound-open';soundOpen.textContent='Sound alerts';soundOpen.setAttribute('aria-label','Sound alerts');soundOpen.className='sound-open';
-workspace.prepend(soundOpen);
+const soundOpen=document.createElement('button');soundOpen.id='sound-open';soundOpen.type='button';soundOpen.dataset.action='sound-open';soundOpen.textContent='Sound';soundOpen.setAttribute('aria-label','Sound alerts');soundOpen.className='sound-open';
+workspace.querySelector<HTMLElement>('.workspace-tools')?.append(soundOpen);
 const soundSection=app.querySelector<HTMLElement>('.sound-panel')!;soundSection.hidden=true;
-soundOpen.onclick=()=>{soundSection.hidden=false;soundOpen.hidden=true;soundSection.querySelector<HTMLButtonElement>('#sound-try')?.focus();};
+soundOpen.onclick=()=>{soundSection.hidden=false;soundOpen.hidden=true;const body=soundSection.querySelector<HTMLElement>('#sound-panel-body');if(body)body.hidden=false;const toggle=soundSection.querySelector<HTMLButtonElement>('#sound-toggle');if(toggle){toggle.textContent='Close sound alerts';toggle.setAttribute('aria-expanded','true');}soundSection.querySelector<HTMLButtonElement>('#sound-try')?.focus();};
 const controls=document.querySelector<HTMLElement>('#assist-controls');
 if(controls){
  const panel=document.createElement('section');panel.className='camera-panel';
