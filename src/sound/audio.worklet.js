@@ -6,7 +6,7 @@ class SignSenseCapture extends AudioWorkletProcessor {
         this.channel = event.data.port;
         this.channel.onmessage = message => { if (message.data?.type === 'credit') this.credits += 1; };
         this.channel.start();
-        this.credits = 1;
+        this.credits = 8;
       }
     };
   }

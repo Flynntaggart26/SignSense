@@ -12,6 +12,7 @@ const DATABASE = 'signsense-sounds-v1';
 const STORE = 'profiles';
 const KEY = 'current';
 const DIMENSIONS = 1024;
+export {CURRENT_MODEL} from './model-id';
 
 function validVector(value: unknown): value is Float32Array {
   if (!(value instanceof Float32Array) || value.length !== DIMENSIONS) return false;

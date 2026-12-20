@@ -14,5 +14,19 @@ test('no vibration and no microphone',async({page})=>{
  await expect(page.locator('#sound-alert')).toContainText('Possible doorbell');
  await expect(page.getByText('Visual alerts only')).toBeVisible();
  await expect(b).toBeFocused();
+ await page.getByRole('button',{name:'Dismiss'}).click();await b.click();await expect(page.locator('#sound-alert')).toBeVisible();
  expect(await page.evaluate(()=>Reflect.get(window,'micCalls'))).toBe(0);
+});
+
+test('live categories require an opt-in trial and Stop stays outside collapsed settings',async({page})=>{
+ await page.goto('./');await page.getByRole('button',{name:'Sound alerts',exact:true}).click();
+ const start=page.getByRole('button',{name:'Start listening'});
+ await expect(start).toBeDisabled();
+ await page.locator('#sound-dev-trial').check();await expect(start).toBeEnabled();
+ await page.locator('.sound-category[value="bell"]').uncheck();
+ await expect(page.locator('.sound-category:checked')).toHaveCount(1);
+ await page.locator('#sound-toggle').click();
+ await expect(page.getByRole('button',{name:'Stop listening'})).toBeVisible();
+ await expect(start).toBeHidden();
+ await expect(page.locator('#sound-state')).toHaveText('Microphone off');
 });

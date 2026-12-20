@@ -69,3 +69,17 @@ test('reports storage denial without throwing from the session caller', async ({
   });
   expect(denied).toBe(true);
 });
+
+test('saved profile is opt-in, survives reload, and can be forgotten from the sound UI',async({page})=>{
+ await page.goto('./');
+ await page.evaluate(async()=>{const s=await import('./src/sound/store.ts');const center=new Float32Array(1024),background=new Float32Array(1024);center[0]=1;background[1]=1;await s.save({schema:1,model:'yamnet:0b7697d4665fe8815702d48cf205842d2a7db6f629a911677b91f027e9587681',name:'Study bell',kind:'bell',profile:{center,background,threshold:.8}});});
+ await page.reload();await page.getByRole('button',{name:'Sound alerts',exact:true}).click();await expect(page.locator('#profile-status')).toHaveText('Study bell profile ready in this session.');
+ await page.getByRole('button',{name:'Forget saved sound profile'}).click();await expect(page.locator('#profile-status')).toHaveText('Saved profile forgotten.');
+ await page.reload();await page.getByRole('button',{name:'Sound alerts',exact:true}).click();await expect(page.locator('#profile-status')).toHaveText('No saved personal sound profile.');
+});
+
+test('storage denial stays session only and does not request microphone',async({page})=>{
+ await page.addInitScript(()=>{Object.defineProperty(window,'indexedDB',{configurable:true,value:{open(){throw new DOMException('denied','SecurityError');}}});Reflect.set(window,'micCalls',0);navigator.mediaDevices.getUserMedia=async()=>{Reflect.set(window,'micCalls',1);throw Error('unexpected mic');};});
+ await page.goto('./');await expect(page.locator('#profile-status')).toHaveText('Session only. On-device storage is unavailable.');
+ expect(await page.evaluate(()=>Reflect.get(window,'micCalls'))).toBe(0);
+});

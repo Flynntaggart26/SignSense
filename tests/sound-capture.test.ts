@@ -42,4 +42,12 @@ describe('sound capture lifecycle',()=>{
     await listen(['bell'],vi.fn(),state,media as unknown as MediaDevices).ready;
     expect(media.getUserMedia).not.toHaveBeenCalled();expect(state).toHaveBeenCalledWith('error');
   });
+  it('stops fail-closed on a muted microphone track and reports manual restart',async()=>{
+    class Track extends EventTarget {stop=vi.fn();}
+    const track=new Track(),media={getUserMedia:vi.fn(async()=>({getTracks:()=>[track]} as unknown as MediaStream))};
+    vi.stubGlobal('Worker',FakeWorker);const state=vi.fn();
+    const session=listen(['bell'],vi.fn(),state,media as unknown as MediaDevices);await session.ready;
+    track.dispatchEvent(new Event('mute'));
+    expect(track.stop).toHaveBeenCalledOnce();expect(state).toHaveBeenCalledWith('interrupted');
+  });
 });

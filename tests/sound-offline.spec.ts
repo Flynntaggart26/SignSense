@@ -9,6 +9,7 @@ test('verified installation works with browser offline',async({page,context})=>{
  await expect(page.locator('#offline-status')).toHaveText('Ready offline');
  await page.reload();await page.waitForFunction(()=>!!navigator.serviceWorker?.controller);await context.setOffline(true);await page.reload();
  await page.getByRole('button',{name:'Sound alerts',exact:true}).click();
+ await page.locator('#sound-dev-trial').check();
  await page.getByRole('button',{name:'Start listening'}).click();
  await expect(page.locator('#sound-state')).toHaveText('Listening',{timeout:20000});
 });

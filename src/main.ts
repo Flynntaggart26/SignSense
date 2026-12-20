@@ -18,7 +18,6 @@ const soundOpen=document.createElement('button');soundOpen.id='sound-open';sound
 workspace.prepend(soundOpen);
 const soundSection=app.querySelector<HTMLElement>('.sound-panel')!;soundSection.hidden=true;
 soundOpen.onclick=()=>{soundSection.hidden=false;soundOpen.hidden=true;soundSection.querySelector<HTMLButtonElement>('#sound-try')?.focus();};
-app.querySelector<HTMLButtonElement>('#sound-toggle')!.onclick=()=>{soundSection.hidden=true;soundOpen.hidden=false;soundOpen.focus();};
 const controls=document.querySelector<HTMLElement>('#assist-controls');
 if(controls){
  const panel=document.createElement('section');panel.className='camera-panel';
