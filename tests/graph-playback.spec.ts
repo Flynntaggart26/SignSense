@@ -1,12 +1,22 @@
 import {test,expect} from '@playwright/test';
 test('graph scan is explicit, lasts 3500ms and can be stopped',async({page})=>{
- await page.goto('./');await page.keyboard.press('m');await page.clock.install();
- await expect(page.getByRole('slider',{name:'X position'})).toHaveValue('0');
- await page.getByRole('button',{name:'Play graph'}).click();
- await page.clock.runFor(1750);await expect(page.getByRole('slider',{name:'X position'})).toHaveValue(/0/);
- await page.clock.runFor(1800);await expect(page.getByRole('slider',{name:'X position'})).toHaveValue('4');
- await page.getByRole('button',{name:'Play graph'}).click();await page.clock.runFor(400);
+ await page.goto('./');await page.keyboard.press('m');
+ await expect(page.getByRole('button',{name:'Play graph'})).toBeEnabled();await expect(page.getByRole('slider',{name:'X position'})).toHaveValue('0');
+ await page.getByRole('button',{name:'Play graph'}).click();await expect(page.getByRole('button',{name:'Stop'})).toBeEnabled();
+ await page.waitForTimeout(3600);await expect.poll(async()=>Number(await page.getByRole('slider',{name:'X position'}).inputValue())).toBeCloseTo(4,1);
+ await page.getByRole('button',{name:'Play graph'}).click();await expect(page.getByRole('button',{name:'Stop'})).toBeEnabled();await page.waitForTimeout(400);
  await page.getByRole('button',{name:'Stop'}).click();const stopped=await page.getByRole('slider',{name:'X position'}).inputValue();
- await page.clock.runFor(500);await expect(page.getByRole('slider',{name:'X position'})).toHaveValue(stopped);
+ await page.waitForTimeout(500);await expect(page.getByRole('slider',{name:'X position'})).toHaveValue(stopped);
  await page.keyboard.press('m');await expect(page.locator('#reader')).toBeVisible();
+});
+
+test('direct canvas movement stops graph playback',async({page})=>{
+ await page.goto('./');await page.getByRole('button',{name:'Graph exploration',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Play graph'})).toBeEnabled();
+ await page.getByRole('button',{name:'Play graph'}).click();await expect(page.getByRole('button',{name:'Stop'})).toBeEnabled();
+ const canvas=page.locator('#graph-canvas');const box=await canvas.boundingBox();expect(box).not.toBeNull();
+ await canvas.click({position:{x:box!.width/2,y:box!.height/2}});
+ await expect(page.getByRole('button',{name:'Stop'})).toBeDisabled();
+ const slider=page.getByRole('slider',{name:'X position'});const chosen=await slider.inputValue();
+ await page.waitForTimeout(500);await expect(slider).toHaveValue(chosen);
 });

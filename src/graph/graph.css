@@ -1,1 +1,117 @@
-#graph-panel{box-sizing:border-box;width:100%;max-width:100%;padding:1rem;background:#172333;color:#f5f7fb;border:2px solid #708399;border-radius:.75rem;overflow-wrap:anywhere}#graph-panel *{box-sizing:border-box}#graph-panel label{display:grid;gap:.35rem;font-weight:650}#graph-panel input,#graph-panel select,#graph-panel button{min-height:44px;padding:.55rem;border:2px solid #8394a8;border-radius:.4rem;font:inherit;color:#101820;background:#fff}#graph-panel button{font-weight:700;cursor:pointer}#graph-panel :focus-visible{outline:3px solid #ffd36a;outline-offset:3px}#graph-panel .graph-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.75rem;margin-bottom:1rem}#graph-canvas{display:block;width:100%;height:clamp(220px,45vh,440px);margin:.75rem 0;background:#f4f7fb;border-radius:.4rem;touch-action:pan-y}#graph-panel .graph-slider-label{grid-template-columns:1fr}#graph-panel input[type=range]{width:100%;accent-color:#ffd36a}#graph-panel .graph-nav{display:flex;gap:.75rem;flex-wrap:wrap}#graph-points{padding-inline-start:1.5rem;max-height:12rem;overflow:auto}#graph-live.graph-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}@media(max-width:360px){#graph-panel{padding:.65rem}#graph-panel .graph-nav>*{flex:1}}
+#graph-panel {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+  color: #f5f7fb;
+  background: #172333;
+  border: 2px solid #708399;
+  border-radius: .75rem;
+}
+
+#graph-panel * { box-sizing: border-box; }
+
+#graph-panel label {
+  display: grid;
+  gap: .35rem;
+  font-weight: 650;
+}
+
+#graph-panel input,
+#graph-panel select,
+#graph-panel button {
+  min-height: 44px;
+  padding: .55rem;
+  color: #101820;
+  background: #fff;
+  border: 2px solid #8394a8;
+  border-radius: .4rem;
+  font: inherit;
+}
+
+#graph-panel button { font-weight: 700; cursor: pointer; }
+#graph-panel :focus-visible { outline: 3px solid #ffd36a; outline-offset: 3px; }
+
+#graph-panel .graph-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: .75rem;
+  margin-bottom: 1rem;
+}
+
+#graph-panel input[type="file"] { width: 100%; max-width: 100%; min-width: 0; }
+
+#graph-canvas {
+  display: block;
+  width: 100%;
+  height: clamp(220px, 45vh, 440px);
+  margin: .75rem 0;
+  background: #f4f7fb;
+  border-radius: .4rem;
+  touch-action: pan-y;
+}
+
+#graph-panel .graph-coordinate {
+  margin: .5rem 0;
+  color: #fff;
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: .01em;
+}
+
+#graph-panel .graph-equation { margin: .4rem 0; color: #cad5e3; font-weight: 650; }
+#graph-panel #graph-summary { color: #e6edf5; line-height: 1.45; }
+#graph-panel .graph-form > summary { min-height: 44px; padding: .65rem; font-weight: 750; cursor: pointer; }
+#graph-panel .graph-slider-label { grid-template-columns: 1fr; }
+#graph-panel input[type="range"] { width: 100%; accent-color: #ffd36a; }
+#graph-panel .graph-nav { display: flex; flex-wrap: wrap; gap: .75rem; }
+#graph-points { max-height: 12rem; padding-inline-start: 1.5rem; overflow: auto; }
+
+#graph-panel .graph-audio label,
+#graph-panel .graph-head label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  margin: .35rem 0;
+}
+
+#graph-panel .graph-audio label input[type="checkbox"],
+#graph-panel .graph-head label input[type="checkbox"] {
+  width: 1.5rem;
+  min-height: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+}
+
+#graph-panel .graph-audio label:has(input[type="range"]) { display: grid; grid-template-columns: 1fr; }
+#graph-panel #graph-points-menu,
+#graph-panel #graph-settings-menu,
+#graph-panel #graph-back-menu { min-width: 4.5rem; }
+
+#graph-live.graph-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.mode-status { max-width: 24rem; color: #8a390d; font-size: .8rem; }
+
+@media (max-width: 680px) {
+  .topbar { flex-wrap: wrap; justify-content: flex-start; row-gap: 8px; }
+  .topbar #graph-mode-toggle { margin-left: auto; }
+}
+
+@media (max-width: 360px) {
+  #graph-panel { padding: .65rem; }
+  #graph-panel .graph-nav > * { flex: 1; }
+  .topbar { gap: 10px; }
+  .topbar #graph-mode-toggle { min-width: 0; padding: .35rem .45rem; font-size: .85rem; }
+}

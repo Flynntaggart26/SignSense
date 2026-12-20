@@ -17,8 +17,11 @@ Bu rehber mevcut `codex/graph-exploration` çalışma ağacındaki arayüzü anl
 | Girdi | Grafik modundaki işlev |
 |---|---|
 | `M` | Grafik ve okuma modu arasında geçiş |
-| `←` / `→` | X konumunu klavyeyle değiştirme (X kaydırıcısı odaktayken) |
-| `↑` / `↓` | Önceki / sonraki kritik noktaya gitme (X kaydırıcısı odaktayken) |
+| `←` / `→` | X konumunu %1 değiştirme; `Shift` ile %0,1 adım (grafik başlığı, grafik veya X kaydırıcısı odaktayken) |
+| `↑` / `↓` | Önceki / sonraki kritik noktaya gitme |
+| `Home` / `End` | Görünen X aralığının en soluna / sağına gitme |
+| `Space` | Grafik başlığı, grafik veya X kaydırıcısı odaktayken taramayı başlatma / durdurma; tek anahtar taraması etkinse seçimi sürdürür |
+| `C` | Study shortcuts açıksa kalibrasyon düğmesini çalıştırma |
 | “Previous point” / “Next point” | Kritik noktalar arasında gezinme |
 | “Plot” | Girilen eğrileri yeniden analiz etme |
 | “Enable sound” | Ses çıkışını açıkça etkinleştirme |
@@ -26,6 +29,8 @@ Bu rehber mevcut `codex/graph-exploration` çalışma ağacındaki arayüzü anl
 | “Enable head control” / “Calibrate” | İsteğe bağlı kamera baş kontrolü / yeniden kalibrasyon |
 
 Kontrol adları uygulamanın İngilizce arayüzündeki adlardır. Kamerasız kullanım için X kaydırıcısı ve nokta düğmeleri yeterlidir.
+
+Elle X hareketi, nokta gezinmesi veya grafik üzerinde dokunma oynatmayı durdurur ve etkin baş kontrolü kamerasını kapatır. Başla gezinmek için “Enable head control” düğmesine yeniden basın. Okuma moduna dönüş de taramayı ve baş kamerasını durdurur; otomatik yeniden başlatma yoktur. Ses dinlemesi açıkken grafik modu girişi bekler; önce Ses panelindeki Stop düğmesine basın.
 
 ## Beklenen değerler
 
@@ -36,10 +41,11 @@ Varsayılan parabol `f(x)=x²−4` için beklenen kökler `(-2, 0)` ve `(2, 0)`,
 | Kanıt türü | Sonuç |
 |---|---|
 | Playwright etkileşim emülasyonu | `tests/graph-regression.spec.ts` aynı ders videosunun grafik moduna geçerken durduğunu, dönüşte yeniden başlamadığını ve 20 giriş/çıkışta pasaj konumunun korunduğunu sınar. Bu testler çalıştırma ortamında tarayıcı emülasyonudur. |
-| Üretim çevrimdışı kontrolü | `tests/graph-offline.spec.ts`, yalnız `SOUND_BASE` ayarlı üretim önizlemesinde koşar; dört yerleşik örneği, servis çalışanı üzerinden çevrimdışı yeniden yüklemeyi ve dış istek olmamasını sınar. `SOUND_BASE` olmadan atlanır. Bu oturumda üretim önizleme adresi sağlanmadığından bu kontrol ölçülmüş sayılmaz. |
+| Üretim çevrimdışı kontrolü | `tests/graph-offline.spec.ts`, `SOUND_BASE` ayarlı üretim önizlemesinde dört yerleşik örneği ve çevrimdışı yeniden yüklemeyi sınar. `/signsense/` alt yolunda sahte kamera ile yerel Face Landmarker modeli yeniden yüklendi; `detectForVideo` yanıtı alındı ve dış istek yapılmadı. `SOUND_BASE` olmadan atlanır. |
+| Erişilebilirlik ve ekran görüntüsü | `tests/graph-a11y.spec.ts` masaüstü ve 320 px mobil panelde WCAG AA kontrollerini çalıştırır; `tests/graph-screen-capture.spec.ts` masaüstü ve mobil PNG kanıtı üretir. Bu tarayıcı kontrolleri fiziksel ekran okuyucu oturumu değildir. |
 | Temiz oturumlarda 60 saniyelik demo | Üç temiz fiziksel oturum kaydedilmedi. Beklenen akış yukarıdaki tablodadır; ölçülmüş süre ve tekrar sayısı yoktur. |
 | Fiziksel donanım | Stereo/mono hoparlör veya kulaklık, gerçek kamera ve baş hareketi, titreşimli telefon, ekran okuyucu (NVDA/VoiceOver) ve donanım anahtarı bu kayıt için test edilmedi. Sahte medya/klavye girdisi fiziksel donanım kanıtı değildir. |
 
 ## Sınırlar
 
-Mevcut grafik paneli grafik ve metin kontrolleri sunar; tam bir üniversite demo telemetri/ölçüm sistemi değildir. `face.worker.ts` ve `headSource.ts` mevcut kodda bulunuyorsa kamera testi yalnız tarayıcı sahte cihazı/izin akışıyla sınırlıdır; gerçek yüz takibi ve yön işareti fiziksel olarak doğrulanmış değildir. Analiz Worker’ı kaynak bırakma kontrolleri kod ve otomasyon kapsamındadır; donanım ses/vibrasyon deneyimi bunlardan çıkarılamaz.
+Grafik paneli örneklemeli analiz ve metin kontrolleri sunar; tam bir üniversite demo telemetri/ölçüm sistemi değildir. Yüz modeli/worker doğrulaması tarayıcı sahte kamera kareleriyle yapılmıştır; fiziksel kamera ve gerçek yüz yönü doğrulanmamıştır. Analiz Worker’ı kaynak bırakma kontrolleri kod ve otomasyon kapsamındadır; donanım ses/vibrasyon deneyimi bunlardan çıkarılamaz.

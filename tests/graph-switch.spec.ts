@@ -2,11 +2,9 @@ import {test,expect} from '@playwright/test';
 test('single switch enters graph controls and returns to reading',async({page})=>{
  await page.clock.install();await page.goto('./');await page.getByRole('button',{name:'Start switch control'}).click();
  const choice=page.locator('#switch-choice');
- async function select(label:string){for(let i=0;i<20&&!(await choice.innerText()).includes(label);i++)await page.clock.runFor(1000);await expect(choice).toContainText(label);await page.keyboard.press('Space');}
+ async function select(label:string){for(let i=0;i<100;i++){const current=await choice.innerText();if(current.includes(label)){await page.keyboard.press('Space');return}if(current.includes('More choices'))await page.keyboard.press('Space');await page.clock.runFor(100);}throw new Error(`Switch did not show ${label}`)}
  await select('Workspaces');await select('Graph exploration');
- await expect(page.locator('#graph-panel')).toBeVisible();await expect(page.locator('.workspace')).toHaveAttribute('inert','');
- await expect(choice).toContainText('Previous point');
- const labels:string[]=[];for(let i=0;i<6;i++){labels.push(await choice.innerText());await page.clock.runFor(1000);}expect(labels).toHaveLength(6);expect(labels).toContain('Pause');
+ await expect(page.locator('#graph-panel')).toBeVisible();await expect(page.locator('.workspace')).toHaveAttribute('inert','');await select('Points');await select('Previous point');
  await select('Reading');await expect(page.locator('#graph-panel')).toBeHidden();await expect(page.locator('.workspace')).toBeVisible();
 });
 test('M shortcut follows Study shortcuts setting and ignores editable or composing input',async({page})=>{

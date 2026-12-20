@@ -7,7 +7,8 @@ export function installMode(root:HTMLElement):{get:()=>Mode,set:(mode:Mode)=>voi
  if(!workspace||!topbar)throw new Error('Study workspace is unavailable');
  const button=document.createElement('button');
  button.type='button';button.id='graph-mode-toggle';button.dataset.action='graph-toggle';button.textContent='Graph exploration';button.setAttribute('aria-pressed','false');
- (workspace.querySelector<HTMLElement>('.workspace-tools')??topbar).append(button);
+ topbar.append(button);
+ const modeStatus=document.createElement('span');modeStatus.id='mode-status';modeStatus.className='mode-status';modeStatus.setAttribute('role','status');topbar.append(modeStatus);
  const panel=document.createElement('section');panel.id='graph-panel';panel.hidden=true;panel.setAttribute('aria-label','Graph exploration');
  panel.innerHTML='<h2 tabindex="-1">Graph exploration</h2><p>Enter a function to explore its graph.</p>';
  workspace.insertAdjacentElement('afterend',panel);
@@ -19,11 +20,15 @@ export function installMode(root:HTMLElement):{get:()=>Mode,set:(mode:Mode)=>voi
   const preview = root.querySelector<HTMLButtonElement>('#tour-stop, #demo-stop');
   const teaching = root.querySelector<HTMLElement>('#sound-teach');
   if(root.dataset.collecting==='true'||(preview&&!preview.hidden)||(teaching&&!teaching.hidden)||root.querySelector('dialog[open]'))return;
+  const soundState=root.querySelector<HTMLElement>('#sound-state')?.textContent?.trim();
+  if(mode==='GRAPH_MODE'&&['Listening','Loading sound model','Waiting for first sound result'].includes(soundState??'')){modeStatus.textContent='Stop sound listening before opening graph exploration.';return}
+  modeStatus.textContent='';
   if(mode==='GRAPH_MODE'){
    returnFocus=priorFocus();
    const video=root.querySelector<HTMLVideoElement>('video.lesson');if(video&&!video.paused)video.pause();
   }
   root.dataset.mode=mode;
+  if(mode==='READING_MODE')delete root.dataset.switchMenu;
   const switchPanel=root.querySelector<HTMLElement>('.switch-panel');if(switchPanel){if(mode==='GRAPH_MODE')panel.prepend(switchPanel);else workspace.prepend(switchPanel);}
   workspace.hidden=mode==='GRAPH_MODE';workspace.inert=mode==='GRAPH_MODE';
   panel.hidden=mode!=='GRAPH_MODE';

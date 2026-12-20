@@ -19,7 +19,6 @@ function continuousRoot(fn:Fn,x:number,b:Bounds):boolean {
  return finite(l)&&finite(r)&&Math.abs(l)<1e7&&Math.abs(r)<1e7;
 }
 function extrema(fn:Fn,xs:number[],b:Bounds,c:Curve,points:Point[]):void {
- const h=(b.xMax-b.xMin)/4096;
  for(let i=1;i<xs.length-1;i++){
   const x=xs[i],yl=fn(xs[i-1]),y=fn(x),yr=fn(xs[i+1]); if(!finite(yl)||!finite(y)||!finite(yr))continue;
   const dl=y-yl,dr=yr-y;
@@ -28,12 +27,12 @@ function extrema(fn:Fn,xs:number[],b:Bounds,c:Curve,points:Point[]):void {
   for(let k=0;k<32;k++){const m1=lo+(hi-lo)/3,m2=hi-(hi-lo)/3,v1=fn(m1),v2=fn(m2);if(!finite(v1)||!finite(v2))break;if((v1<v2)===isMin)hi=m2;else lo=m1;}
   const ex=(lo+hi)/2,ey=fn(ex);if(finite(ey)&&clampY(ey,b)){points.push({x:ex,y:ey,kind:isMin?'min':'max',curve:c});if(Math.abs(ey)<=1e-7&&continuousRoot(fn,ex,b))points.push({x:ex,y:ey,kind:'root',curve:c});}
  }
- for(const x of [b.xMin,b.xMax]){const y=fn(x);if(finite(y)&&clampY(y,b)){const near=fn(x+(x===b.xMin?h:-h));if(finite(near)&&((x===b.xMin&&near>y)||(x===b.xMax&&near>y)))points.push({x,y,kind:'min',curve:c});else if(finite(near))points.push({x,y,kind:'max',curve:c});}}
 }
 export function analyze(s:Source,b:Bounds):Plot {
  const notes:string[]=[];const segments:Plot['segments']={f:[],g:[]};const points:Point[]=[];
  if('rows'in s){const rows=s.rows;segments.f=[rows.map(p=>({...p}))];
-  for(let i=1;i<rows.length-1;i++){const a=rows[i-1],p=rows[i],z=rows[i+1];if((p.y-a.y)*(z.y-p.y)<=0&&(p.y!==a.y||p.y!==z.y))points.push({x:p.x,y:p.y,kind:(p.y<a.y&&p.y<z.y)?'min':'max',curve:'f'});if((a.y===0||p.y===0||a.y*p.y<0)&&i<=rows.length-1){const x=a.y===0?a.x:a.x+(p.x-a.x)*(-a.y)/(p.y-a.y);points.push({x,y:0,kind:'root',curve:'f'});}}
+  for(let i=0;i<rows.length-1;i++){const a=rows[i],z=rows[i+1];if(a.y===0)points.push({x:a.x,y:0,kind:'root',curve:'f'});if(a.y*z.y<0)points.push({x:a.x+(z.x-a.x)*(-a.y)/(z.y-a.y),y:0,kind:'root',curve:'f'});if(i===rows.length-2&&z.y===0)points.push({x:z.x,y:0,kind:'root',curve:'f'});}
+  for(let i=1;i<rows.length-1;i++){const a=rows[i-1],p=rows[i],z=rows[i+1];if((p.y-a.y)*(z.y-p.y)<=0&&(p.y!==a.y||p.y!==z.y))points.push({x:p.x,y:p.y,kind:(p.y<a.y&&p.y<z.y)?'min':'max',curve:'f'});}
   return {bounds:b,segments,points:dedupe(points,b.xMax-b.xMin),notes};
  }
  const f=compileCurve(s.f),g=s.g===undefined?undefined:compileCurve(s.g),curves:Partial<Record<Curve,Fn>>={f};if(g)curves.g=g;

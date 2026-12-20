@@ -1,5 +1,5 @@
 import {describe,it,expect,vi} from 'vitest';
-import {tone} from '../src/graph/sonificationEngine';
+import {createEngine,tone} from '../src/graph/sonificationEngine';
 import {cueGate} from '../src/graph/cues';
 import {createPlayback,sweepX} from '../src/graph/playback';
 import {vibrate,vibrateGraph,stopHaptics} from '../src/sound/haptics';
@@ -30,5 +30,43 @@ describe('graph audio',()=>{
   const calls:unknown[]=[];vi.stubGlobal('navigator',{vibrate:(pattern:unknown)=>{calls.push(pattern);return true}});vi.spyOn(Date,'now').mockReturnValue(100);
   expect(vibrate('bell',true)).toBe(true);const alertCount=calls.length;expect(vibrateGraph(40,true)).toBe(false);expect(calls).toHaveLength(alertCount);
   vi.spyOn(Date,'now').mockReturnValue(10000);expect(vibrateGraph(40,true)).toBe(true);expect(calls.at(-1)).toBe(40);stopHaptics();vi.unstubAllGlobals();
+ });
+ it('keeps stopped audio silent and schedules an intersection as one 140 ms chord',async()=>{
+  class Param {
+   value=0;events:Array<{kind:string,value:number,time:number}> = [];
+   cancelScheduledValues(time:number){this.events.push({kind:'cancel',value:this.value,time})}
+   setValueAtTime(value:number,time:number){this.value=value;this.events.push({kind:'set',value,time})}
+   linearRampToValueAtTime(value:number,time:number){this.value=value;this.events.push({kind:'ramp',value,time})}
+   setTargetAtTime(value:number,time:number,_constant:number){this.value=value;this.events.push({kind:'target',value,time})}
+  }
+  class Gain {
+   gain=new Param();connections:unknown[]=[];
+   connect(target:unknown){this.connections.push(target);return target}
+   disconnect(){}
+  }
+  class Oscillator {
+   frequency=new Param();type:OscillatorType='sine';startAt:number|undefined;stopAt:number|undefined;onended:(()=>void)|null=null;
+   connect(target:unknown){return target}
+   start(time?:number){this.startAt=time}
+   stop(time?:number){this.stopAt=time}
+   disconnect(){}
+  }
+  class FakeContext {
+   state='running';currentTime=5;destination={};gains:Gain[]=[];oscillators:Oscillator[]=[];
+   createGain(){const node=new Gain();this.gains.push(node);return node as unknown as GainNode}
+   createOscillator(){const node=new Oscillator();this.oscillators.push(node);return node as unknown as OscillatorNode}
+   createStereoPanner(){return {pan:new Param(),connect:(target:unknown)=>target,disconnect(){}} as unknown as StereoPannerNode}
+   async resume(){}
+   async close(){this.state='closed'}
+  }
+  const contexts:FakeContext[]=[];vi.stubGlobal('AudioContext',class extends FakeContext{constructor(){super();contexts.push(this)}});
+  const engine=createEngine();await engine.unlock();const ctx=contexts[0],toneGain=ctx.gains[0],cueGain=ctx.gains[1];
+  expect(toneGain.gain.value).toBe(0);engine.level(.8);expect(toneGain.gain.value).toBe(0);
+  engine.update({pan:0,hz:440,wave:'sine'});expect(toneGain.gain.value).toBeCloseTo(.12);
+  engine.stop();engine.level(1);engine.mute(false);expect(toneGain.gain.value).toBe(0);
+  engine.cue({kind:'intersection',curve:'both',x:0,y:0});
+  const chord=ctx.oscillators.slice(1);expect(chord).toHaveLength(3);expect(chord.every(osc=>osc.startAt===5)).toBe(true);expect(chord.every(osc=>Math.abs((osc.stopAt??0)-5.15)<1e-9)).toBe(true);
+  expect(chord.map(osc=>osc.frequency.value)).toEqual([440,550,660]);
+  engine.mute(true);expect(cueGain.gain.value).toBe(0);await engine.dispose();vi.unstubAllGlobals();
  });
 });

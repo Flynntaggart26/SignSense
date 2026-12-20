@@ -26,9 +26,9 @@ test('repeat mode transitions preserve reading position and selected card',async
   await expect(reader).toHaveAttribute('data-passage',passage!);
  }
  await page.locator('[data-tab=Cards]').click();
- const active=page.locator('.card-face[aria-current=true], [data-card].selected').first();
- const before=await active.count()?await active.getAttribute('data-card'):null;
+ const active=page.locator('#card-text');
+ await expect(active).toBeVisible();const before=await active.textContent();
  await page.keyboard.press('m');await expect(page.locator('#app')).toHaveAttribute('data-mode','GRAPH_MODE');
  await page.keyboard.press('m');await expect(page.locator('#app')).toHaveAttribute('data-mode','READING_MODE');
- if(before!==null)await expect(active).toHaveAttribute('data-card',before);
+ await expect(active).toHaveText(before!);
 });

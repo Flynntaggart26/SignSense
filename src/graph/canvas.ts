@@ -1,16 +1,48 @@
 import type {Curve,Plot} from './types';
 import {sample} from './mathAnalyzer';
 
-export function draw(canvas:HTMLCanvasElement,p:Plot,x:number,c:Curve):void {
- const rect=canvas.getBoundingClientRect(),ratio=window.devicePixelRatio||1,w=Math.max(1,rect.width),h=Math.max(1,rect.height);
- canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
- const ctx=canvas.getContext('2d');if(!ctx)return;ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);
- const m={l:48,r:16,t:16,b:34},pw=Math.max(1,w-m.l-m.r),ph=Math.max(1,h-m.t-m.b),b=p.bounds;
- const px=(v:number)=>m.l+(v-b.xMin)/(b.xMax-b.xMin)*pw,py=(v:number)=>m.t+ph-(v-b.yMin)/(b.yMax-b.yMin)*ph;
- ctx.fillStyle='#f4f7fb';ctx.fillRect(m.l,m.t,pw,ph);ctx.strokeStyle='#8998a8';ctx.strokeRect(m.l,m.t,pw,ph);
- ctx.strokeStyle='#aeb9c5';ctx.lineWidth=1;ctx.beginPath();if(b.xMin<=0&&b.xMax>=0){ctx.moveTo(px(0),m.t);ctx.lineTo(px(0),m.t+ph)}if(b.yMin<=0&&b.yMax>=0){ctx.moveTo(m.l,py(0));ctx.lineTo(m.l+pw,py(0))}ctx.stroke();
- for(const curve of ['f','g'] as const){ctx.strokeStyle=curve==='f'?'#7ee0c3':'#ffc778';ctx.lineWidth=curve===c?3:2;ctx.setLineDash(curve==='g'?[8,5]:[]);for(const seg of p.segments[curve]){ctx.beginPath();seg.forEach((q,i)=>i?ctx.lineTo(px(q.x),py(q.y)):ctx.moveTo(px(q.x),py(q.y)));ctx.stroke()}ctx.setLineDash([])}
- for(const point of p.points){if(point.curve!=='both'&&point.curve!==c)continue;ctx.beginPath();ctx.fillStyle='#182333';ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.arc(px(point.x),py(point.y),5,0,Math.PI*2);ctx.fill();ctx.stroke()}
- const y=sample(p,c,x);ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(px(x),m.t);ctx.lineTo(px(x),m.t+ph);ctx.stroke();ctx.setLineDash([]);if(y!==null&&y>=b.yMin&&y<=b.yMax){ctx.beginPath();ctx.arc(px(x),py(y),7,0,Math.PI*2);ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.stroke()}
- ctx.fillStyle='#fff';ctx.font='12px system-ui';ctx.fillText(String(b.xMin),m.l,m.t+ph+20);ctx.fillText(String(b.xMax),m.l+pw-24,m.t+ph+20);
+const number=(value:number)=>Number(value.toPrecision(3)).toString();
+
+export function draw(canvas:HTMLCanvasElement,plot:Plot,x:number,active:Curve):void {
+ const rect=canvas.getBoundingClientRect(),ratio=window.devicePixelRatio||1;
+ const width=Math.max(1,rect.width),height=Math.max(1,rect.height);
+ canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
+ const ctx=canvas.getContext('2d');if(!ctx)return;
+ ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,width,height);
+ const margin={left:58,right:18,top:18,bottom:40};
+ const plotWidth=Math.max(1,width-margin.left-margin.right),plotHeight=Math.max(1,height-margin.top-margin.bottom);
+ const bounds=plot.bounds;
+ const px=(value:number)=>margin.left+(value-bounds.xMin)/(bounds.xMax-bounds.xMin)*plotWidth;
+ const py=(value:number)=>margin.top+plotHeight-(value-bounds.yMin)/(bounds.yMax-bounds.yMin)*plotHeight;
+
+ ctx.fillStyle='#101b2a';ctx.fillRect(0,0,width,height);
+ ctx.fillStyle='#111f31';ctx.fillRect(margin.left,margin.top,plotWidth,plotHeight);
+ ctx.font='12px system-ui';ctx.lineWidth=1;
+ for(let i=0;i<=4;i++){
+  const fraction=i/4,xValue=bounds.xMin+fraction*(bounds.xMax-bounds.xMin),yValue=bounds.yMax-fraction*(bounds.yMax-bounds.yMin);
+  const x=margin.left+fraction*plotWidth,y=margin.top+fraction*plotHeight;
+  ctx.strokeStyle='#33465c';ctx.beginPath();ctx.moveTo(x,margin.top);ctx.lineTo(x,margin.top+plotHeight);ctx.moveTo(margin.left,y);ctx.lineTo(margin.left+plotWidth,y);ctx.stroke();
+  ctx.fillStyle='#e7eef7';ctx.textAlign=i===0?'left':i===4?'right':'center';ctx.fillText(number(xValue),x,margin.top+plotHeight+20);
+  ctx.textAlign='right';ctx.fillText(number(yValue),margin.left-8,y+4);
+ }
+ ctx.strokeStyle='#a6b8cc';ctx.lineWidth=1.5;
+ if(bounds.xMin<=0&&bounds.xMax>=0){ctx.beginPath();ctx.moveTo(px(0),margin.top);ctx.lineTo(px(0),margin.top+plotHeight);ctx.stroke()}
+ if(bounds.yMin<=0&&bounds.yMax>=0){ctx.beginPath();ctx.moveTo(margin.left,py(0));ctx.lineTo(margin.left+plotWidth,py(0));ctx.stroke()}
+ ctx.strokeStyle='#a7bacf';ctx.strokeRect(margin.left,margin.top,plotWidth,plotHeight);
+
+ for(const curve of ['f','g'] as const){
+  ctx.strokeStyle=curve==='f'?'#51e2c2':'#ffc66d';ctx.lineWidth=curve===active?3.5:2.5;ctx.setLineDash(curve==='g'?[9,6]:[]);
+  for(const segment of plot.segments[curve]){ctx.beginPath();segment.forEach((point,index)=>index?ctx.lineTo(px(point.x),py(point.y)):ctx.moveTo(px(point.x),py(point.y)));ctx.stroke()}
+  ctx.setLineDash([]);
+ }
+ for(const point of plot.points){
+  if(point.curve!=='both'&&point.curve!==active)continue;
+  ctx.beginPath();ctx.arc(px(point.x),py(point.y),5,0,Math.PI*2);ctx.fillStyle=point.kind==='intersection'?'#fff':point.kind==='root'?'#ffd36a':'#b6a8ff';ctx.fill();ctx.strokeStyle='#07111d';ctx.lineWidth=2;ctx.stroke();
+ }
+ const y=sample(plot,active,x),cx=px(x);
+ ctx.strokeStyle='#ffd36a';ctx.lineWidth=2.5;ctx.setLineDash([6,5]);ctx.beginPath();ctx.moveTo(cx,margin.top);ctx.lineTo(cx,margin.top+plotHeight);ctx.stroke();ctx.setLineDash([]);
+ if(y!==null&&y>=bounds.yMin&&y<=bounds.yMax){
+  const cy=py(y);ctx.beginPath();ctx.arc(cx,cy,9,0,Math.PI*2);ctx.fillStyle='#ffd36a';ctx.fill();ctx.strokeStyle='#07111d';ctx.lineWidth=3;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(cx-13,cy);ctx.lineTo(cx+13,cy);ctx.moveTo(cx,cy-13);ctx.lineTo(cx,cy+13);ctx.strokeStyle='#ffd36a';ctx.lineWidth=2;ctx.stroke();
+ }
 }

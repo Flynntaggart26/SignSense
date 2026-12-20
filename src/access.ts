@@ -14,8 +14,9 @@ export function mountAccess(root:HTMLElement):{shortcuts:()=>boolean} {
  const dialog=document.createElement('dialog');dialog.setAttribute('aria-label','Access');dialog.innerHTML='<h2>Access</h2><label><input id="study-shortcuts" type="checkbox" checked> Study shortcuts</label><label><input id="study-contrast" type="checkbox"> High contrast</label><button type="button" id="access-reset">Restore defaults</button><form method="dialog"><button>Close</button></form>';
  root.append(dialog);
  const shortcuts=dialog.querySelector<HTMLInputElement>('#study-shortcuts')!,contrast=dialog.querySelector<HTMLInputElement>('#study-contrast')!;
+ const syncShortcuts=()=>{root.dataset.studyShortcuts=String(shortcuts.checked)};syncShortcuts();shortcuts.onchange=syncShortcuts;
  contrast.onchange=()=>root.classList.toggle('high-contrast',contrast.checked);
- dialog.querySelector<HTMLButtonElement>('#access-reset')!.onclick=()=>{shortcuts.checked=true;contrast.checked=false;root.classList.remove('high-contrast');};
+ dialog.querySelector<HTMLButtonElement>('#access-reset')!.onclick=()=>{shortcuts.checked=true;syncShortcuts();contrast.checked=false;root.classList.remove('high-contrast');};
  open.onclick=()=>dialog.showModal();dialog.addEventListener('close',()=>open.focus());
  const status=document.createElement('p');status.id='study-status';status.className='sr-only';status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.setAttribute('aria-atomic','true');root.append(status);
  return {shortcuts:()=>shortcuts.checked};

@@ -23,10 +23,24 @@ export function createFaceSource():HeadSource {
    const acquired=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
    if(run!==generation||closed){acquired.getTracks().forEach(track=>track.stop());return}
    stream=acquired;video=document.createElement('video');video.muted=true;video.playsInline=true;video.srcObject=stream;
-   worker=new Worker(new URL('./face.worker.ts',import.meta.url));
-   worker.onmessage=e=>{if(run===generation&&!closed)emit(e.data as HeadFrame)};worker.onerror=()=>{if(run===generation)stop('worker-error')};
+   worker=new Worker(new URL('vision/face.worker.js',document.baseURI));
+   const active=worker;
+   await new Promise<void>((resolve,reject)=>{
+    let initialized=false;
+    const timeout=window.setTimeout(()=>reject(new Error('Face model initialization timed out')),15000);
+    active.onmessage=e=>{
+     if(run!==generation||closed)return;
+     if(e.data.type==='ready'){initialized=true;clearTimeout(timeout);resolve();return}
+     if(e.data.type==='error'){if(initialized){stop('worker-error');return}clearTimeout(timeout);reject(new Error(e.data.message||'Face model initialization failed'));return}
+     if(e.data.type==='frame')emit(e.data as HeadFrame);
+    };
+    active.onerror=()=>{clearTimeout(timeout);reject(new Error('Face worker failed to load'))};
+    active.postMessage({type:'init',base:new URL('vision/',document.baseURI).href});
+   });
+   if(run!==generation||closed)return;
+   active.onerror=()=>{if(run===generation)stop('worker-error')};
    await video.play();
-   const frame=()=>{if(run!==generation||closed||!video||!worker)return;if(video.readyState>=2){const bitmap= createImageBitmap(video);void bitmap.then(image=>{if(run!==generation||closed){image.close();return}worker?.postMessage({image,at:performance.now()},[image])}).catch(()=>{});}raf=requestAnimationFrame(frame)};
+   const frame=()=>{if(run!==generation||closed||!video||!worker)return;if(video.readyState>=2){const bitmap= createImageBitmap(video);void bitmap.then(image=>{if(run!==generation||closed){image.close();return}worker?.postMessage({type:'frame',image,at:performance.now()},[image])}).catch(()=>{});}raf=requestAnimationFrame(frame)};
    frame();stream.getVideoTracks().forEach(track=>track.addEventListener('ended',()=>stop('camera-ended'),{once:true}));
   }catch(error){stop('camera-error');throw error}
  };

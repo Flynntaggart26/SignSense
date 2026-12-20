@@ -1,14 +1,160 @@
 import type {Bounds,Point} from './types';
+
 export type Tone={pan:number;hz:number;wave:OscillatorType};
-export function tone(b:Bounds,x:number,y:number|null):Tone|null {
- if(y===null||!Number.isFinite(x)||!Number.isFinite(y)||x<b.xMin||x>b.xMax||y<b.yMin||y>b.yMax||b.xMax<=b.xMin||b.yMax<=b.yMin)return null;
- const u=(x-b.xMin)/(b.xMax-b.xMin),v=(y-b.yMin)/(b.yMax-b.yMin);
+
+export function tone(bounds:Bounds,x:number,y:number|null):Tone|null {
+ if(y===null||!Number.isFinite(x)||!Number.isFinite(y)||x<bounds.xMin||x>bounds.xMax||y<bounds.yMin||y>bounds.yMax||bounds.xMax<=bounds.xMin||bounds.yMax<=bounds.yMin)return null;
+ const u=(x-bounds.xMin)/(bounds.xMax-bounds.xMin);
+ const v=(y-bounds.yMin)/(bounds.yMax-bounds.yMin);
  return {pan:Math.max(-1,Math.min(1,2*u-1)),hz:Math.max(220,Math.min(880,220*4**v)),wave:y<0?'triangle':'sine'};
 }
+
+const FADE_SECONDS=.008;
+type CueVoice={oscillator:OscillatorNode;gain:GainNode};
+
 export function createEngine(){
- let ctx:AudioContext|undefined,osc:OscillatorNode|undefined,pan:StereoPannerNode|undefined,gain:GainNode|undefined,levelValue=.2,muted=false;
- const unlock=async()=>{if(!ctx){ctx=new AudioContext();gain=ctx.createGain();gain.gain.value=levelValue*.15;gain.connect(ctx.destination);osc=ctx.createOscillator();pan=ctx.createStereoPanner?.();if(pan){osc.connect(pan);pan.connect(gain)}else osc.connect(gain);osc.start()}if(ctx.state==='suspended')await ctx.resume()};
- const update=(t:Tone|null)=>{if(!ctx||!gain||!osc)return;const now=ctx.currentTime;gain.gain.cancelScheduledValues(now);gain.gain.setTargetAtTime(t&&!muted?levelValue*.15:0,now,.012);if(t){osc.frequency.setTargetAtTime(t.hz,now,.012);osc.type=t.wave;if(pan)pan.pan.setTargetAtTime(t.pan,now,.012)}};
- const cue=(p:Point)=>{if(!ctx||!gain||muted)return;const now=ctx.currentTime, frequencies=p.kind==='intersection'?[440,550,660]:p.kind==='root'?[760]:p.kind==='max'?[660,830]:[440,330]; frequencies.forEach((hz,i)=>{const o=ctx!.createOscillator(),g=ctx!.createGain();o.frequency.value=hz;o.type='sine';const start=now+(frequencies.length===1?0:i*.09),dur=.055;g.gain.setValueAtTime(0,start);g.gain.linearRampToValueAtTime(1,start+.005);g.gain.setValueAtTime(1,start+dur-.005);g.gain.linearRampToValueAtTime(0,start+dur);o.connect(g);g.connect(gain!);o.start(start);o.stop(start+dur+.01)})};
- return {unlock,update,cue,level:(v:number)=>{levelValue=Math.max(0,Math.min(1,v));if(gain&&ctx)gain.gain.setTargetAtTime(muted?0:levelValue*.15,ctx.currentTime,.012)},mute:(v:boolean)=>{muted=v;if(gain&&ctx)gain.gain.setTargetAtTime(muted?0:levelValue*.15,ctx.currentTime,.008)},stop:()=>update(null),dispose:async()=>{update(null);if(osc){try{osc.stop()}catch{}osc.disconnect()}pan?.disconnect();gain?.disconnect();if(ctx){await ctx.close();ctx=undefined}osc=undefined;pan=undefined;gain=undefined}};
+ let context:AudioContext|undefined;
+ let toneOutput:GainNode|undefined;
+ let cueOutput:GainNode|undefined;
+ let panner:StereoPannerNode|undefined;
+ let toneOscillator:OscillatorNode|undefined;
+ let toneVoice:GainNode|undefined;
+ let toneWave:OscillatorType|undefined;
+ let levelValue=.2;
+ let muted=false;
+ let toneActive=false;
+ const cues=new Set<CueVoice>();
+
+ const ramp=(node:AudioParam,value:number,now:number,duration=FADE_SECONDS)=>{
+  node.cancelScheduledValues(now);
+  node.setValueAtTime(node.value,now);
+  node.linearRampToValueAtTime(value,now+duration);
+ };
+
+ const makeVoice=(wave:OscillatorType)=>{
+  if(!context||!toneOutput)return;
+  if(toneOscillator&&toneVoice&&toneWave===wave)return;
+  const now=context.currentTime;
+  const oldOscillator=toneOscillator;
+  const oldVoice=toneVoice;
+  const oscillator=context.createOscillator();
+  const voice=context.createGain();
+  oscillator.type=wave;
+  voice.gain.value=0;
+  oscillator.connect(voice);
+  voice.connect(panner??toneOutput);
+  oscillator.start(now);
+  ramp(voice.gain,1,now);
+  if(oldOscillator&&oldVoice){
+   ramp(oldVoice.gain,0,now);
+   oldOscillator.stop(now+FADE_SECONDS+.002);
+   oldOscillator.onended=()=>{oldOscillator.disconnect();oldVoice.disconnect()};
+  }
+  toneOscillator=oscillator;
+  toneVoice=voice;
+  toneWave=wave;
+ };
+
+ const stopTone=()=>{
+  if(!context)return;
+  const now=context.currentTime;
+  if(toneVoice&&toneOscillator){
+   ramp(toneVoice.gain,0,now);
+   toneOscillator.stop(now+FADE_SECONDS+.002);
+   const oscillator=toneOscillator,voice=toneVoice;
+   oscillator.onended=()=>{oscillator.disconnect();voice.disconnect()};
+  }
+  toneOscillator=undefined;
+  toneVoice=undefined;
+  toneWave=undefined;
+ };
+
+ const stopCues=()=>{
+  if(!context)return;
+  const now=context.currentTime;
+  for(const cue of cues){
+   ramp(cue.gain.gain,0,now);
+   cue.oscillator.stop(now+FADE_SECONDS+.002);
+  }
+ };
+
+ const unlock=async()=>{
+  if(!context){
+   context=new AudioContext();
+   toneOutput=context.createGain();
+   toneOutput.gain.value=0;
+   toneOutput.connect(context.destination);
+   cueOutput=context.createGain();
+   cueOutput.gain.value=0;
+   cueOutput.connect(context.destination);
+   panner=context.createStereoPanner?.();
+   panner?.connect(toneOutput);
+  }
+  if(context.state==='suspended')await context.resume();
+  const now=context.currentTime;
+  ramp(cueOutput!.gain,muted?0:levelValue*.4,now);
+ };
+
+ const update=(value:Tone|null)=>{
+  if(!context||!toneOutput)return;
+  const now=context.currentTime;
+  toneActive=!!value&&!muted;
+  ramp(toneOutput.gain,toneActive?levelValue*.15:0,now);
+  if(!value||muted){stopTone();return}
+  makeVoice(value.wave);
+  toneOscillator!.frequency.setTargetAtTime(value.hz,now,.012);
+  if(panner)panner.pan.setTargetAtTime(value.pan,now,.012);
+ };
+
+ const cue=(point:Point)=>{
+  if(!context||!cueOutput||muted)return;
+  const frequencies=point.kind==='intersection'?[440,550,660]:point.kind==='root'?[760]:point.kind==='max'?[660,830]:[440,330];
+  const now=context.currentTime;
+  const duration=point.kind==='intersection'?.14:.08;
+  for(const frequency of frequencies){
+   const oscillator=context.createOscillator();
+   const voice=context.createGain();
+   oscillator.frequency.value=frequency;
+   oscillator.type='sine';
+   voice.gain.value=0;
+   oscillator.connect(voice);
+   voice.connect(cueOutput);
+   ramp(voice.gain,.55,now);
+   voice.gain.setValueAtTime(.55,now+duration-FADE_SECONDS);
+   voice.gain.linearRampToValueAtTime(0,now+duration);
+   oscillator.start(now);
+   oscillator.stop(now+duration+.01);
+   const cueVoice={oscillator,gain:voice};
+   cues.add(cueVoice);
+   oscillator.onended=()=>{cues.delete(cueVoice);oscillator.disconnect();voice.disconnect()};
+  }
+ };
+
+ return {
+  unlock,
+  update,
+  cue,
+  level(value:number){
+   levelValue=Math.max(0,Math.min(1,value));
+   if(!context)return;
+   const now=context.currentTime;
+   ramp(toneOutput!.gain,toneActive&&!muted?levelValue*.15:0,now);
+   ramp(cueOutput!.gain,muted?0:levelValue*.4,now);
+  },
+  mute(value:boolean){
+   muted=value;
+   if(!context)return;
+   const now=context.currentTime;
+   ramp(toneOutput!.gain,toneActive&&!muted?levelValue*.15:0,now);
+   ramp(cueOutput!.gain,muted?0:levelValue*.4,now);
+   if(muted)stopCues();
+  },
+  stop(){toneActive=false;stopTone();stopCues();if(context&&toneOutput)ramp(toneOutput.gain,0,context.currentTime)},
+  async dispose(){
+   this.stop();
+   panner?.disconnect();toneOutput?.disconnect();cueOutput?.disconnect();
+   if(context){await context.close();context=undefined}
+   toneOutput=undefined;cueOutput=undefined;panner=undefined;
+  },
+ };
 }

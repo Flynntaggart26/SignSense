@@ -4,6 +4,10 @@ import type {Bounds} from '../src/graph/types';
 
 const b:Bounds={xMin:-4,xMax:4,yMin:-6,yMax:12};
 describe('graph math analysis',()=>{
+ it('finds a CSV root in the last or only sampled segment',()=>{
+  expect(analyze({rows:[{x:0,y:1},{x:1,y:-1}]},b).points).toContainEqual({x:.5,y:0,kind:'root',curve:'f'});
+  expect(analyze({rows:[{x:0,y:1},{x:1,y:1},{x:2,y:-1}]},b).points).toContainEqual({x:1.5,y:0,kind:'root',curve:'f'});
+ });
  it('distinguishes poles, roots and tangencies',()=>{
   const roots=(f:string)=>analyze({f},b).points.filter(p=>p.kind==='root');
   expect(roots('x^2-4').map(p=>p.x)).toEqual([-2,2]);
@@ -18,6 +22,7 @@ describe('graph math analysis',()=>{
  it('finds extrema, endpoints and rejects non-continuous root candidates',()=>{
   const p=analyze({f:'(x-1)^2'},b);
   expect(p.points.some(q=>q.kind==='min'&&Math.abs(q.x-1)<1e-6)).toBe(true);
+  expect(p.points.some(q=>q.kind==='max'&&(q.x===b.xMin||q.x===b.xMax))).toBe(false);
   const e=analyze({f:'x'}, {xMin:0,xMax:2,yMin:-1,yMax:3});
   expect(e.points.some(q=>q.kind==='root'&&q.x===0)).toBe(true);
   expect(analyze({f:'tan(x)'},{xMin:1,xMax:2,yMin:-10,yMax:10}).segments.f.length).toBeGreaterThan(1);
