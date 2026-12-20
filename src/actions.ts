@@ -1,7 +1,7 @@
 export type Action={id:string,label:string,element:HTMLButtonElement,run:()=>void};
 export function available(root:HTMLElement):Action[]{
  const dialog=root.querySelector('dialog[open]');
- const scope=dialog??root.querySelector('.workspace')??root;
+ const scope=dialog??root;
  const seen=new Set<string>();
  return Array.from(scope.querySelectorAll<HTMLButtonElement>('button[data-action]')).filter(b=>{
   if(!b.id||seen.has(b.id)||b.disabled||b.closest('[hidden],[inert]')||!b.getClientRects().length||getComputedStyle(b).visibility==='hidden'||/delete|clear|remove|file|camera|collect|demo/.test(b.dataset.action!))return false;

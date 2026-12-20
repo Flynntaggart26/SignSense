@@ -6,8 +6,8 @@ export function installMode(root:HTMLElement):{get:()=>Mode,set:(mode:Mode)=>voi
  const topbar=root.querySelector<HTMLElement>('.topbar');
  if(!workspace||!topbar)throw new Error('Study workspace is unavailable');
  const button=document.createElement('button');
- button.type='button';button.id='graph-mode-toggle';button.textContent='Graph exploration';button.setAttribute('aria-pressed','false');
- topbar.append(button);
+ button.type='button';button.id='graph-mode-toggle';button.dataset.action='graph-toggle';button.textContent='Graph exploration';button.setAttribute('aria-pressed','false');
+ (workspace.querySelector<HTMLElement>('.workspace-tools')??topbar).append(button);
  const panel=document.createElement('section');panel.id='graph-panel';panel.hidden=true;panel.setAttribute('aria-label','Graph exploration');
  panel.innerHTML='<h2 tabindex="-1">Graph exploration</h2><p>Enter a function to explore its graph.</p>';
  workspace.insertAdjacentElement('afterend',panel);
@@ -24,6 +24,7 @@ export function installMode(root:HTMLElement):{get:()=>Mode,set:(mode:Mode)=>voi
    const video=root.querySelector<HTMLVideoElement>('video.lesson');if(video&&!video.paused)video.pause();
   }
   root.dataset.mode=mode;
+  const switchPanel=root.querySelector<HTMLElement>('.switch-panel');if(switchPanel){if(mode==='GRAPH_MODE')panel.prepend(switchPanel);else workspace.prepend(switchPanel);}
   workspace.hidden=mode==='GRAPH_MODE';workspace.inert=mode==='GRAPH_MODE';
   panel.hidden=mode!=='GRAPH_MODE';
   button.setAttribute('aria-pressed',String(mode==='GRAPH_MODE'));
