@@ -1,6 +1,7 @@
 node_modules
 dist
 .venv
+.venv-sound
 data/
 *.csv
 playwright-report/
