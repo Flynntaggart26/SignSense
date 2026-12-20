@@ -6,8 +6,17 @@ import {canRunLive,dispatchLive,predict,type Model} from './predict';
 import {replay} from './replay';
 import {openTour} from './tour';
 import './style.css';
+import {mountSound} from './sound/panel';
 
 const dispatch:(command:Command)=>void=mountStudy(document.querySelector<HTMLElement>('#app')!);
+const app=document.querySelector<HTMLElement>('#app')!;
+const workspace=app.querySelector<HTMLElement>('.workspace')!;
+const sound=mountSound(workspace);
+const soundOpen=document.createElement('button');soundOpen.id='sound-open';soundOpen.type='button';soundOpen.dataset.action='sound-open';soundOpen.textContent='Sound alerts';soundOpen.setAttribute('aria-label','Sound alerts');soundOpen.className='sound-open';
+workspace.prepend(soundOpen);
+const soundSection=app.querySelector<HTMLElement>('.sound-panel')!;soundSection.hidden=true;
+soundOpen.onclick=()=>{soundSection.hidden=false;soundOpen.hidden=true;soundSection.querySelector<HTMLButtonElement>('#sound-try')?.focus();};
+app.querySelector<HTMLButtonElement>('#sound-toggle')!.onclick=()=>{soundSection.hidden=true;soundOpen.hidden=false;soundOpen.focus();};
 const controls=document.querySelector<HTMLElement>('#assist-controls');
 if(controls){
  const panel=document.createElement('section');panel.className='camera-panel';
