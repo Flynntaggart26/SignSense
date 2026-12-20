@@ -26,6 +26,8 @@ Start demo runs a scripted walkthrough in an isolated sample workspace. It uses 
 
 For a reproducible accessibility walkthrough, see the [timed demo](docs/presentation/demo.md), [feedback protocol](docs/presentation/feedback.md), and [evidence and limitations](docs/presentation/evidence.md).
 
+For the graph exploration walkthrough, keyboard controls, and evidence limits, see the [graph demo guide](docs/presentation/graph-guide.md).
+
 ## Tests and static artifact
 
 ```sh
