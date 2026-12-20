@@ -6,10 +6,12 @@
     "dev": "vite",
     "test": "vitest run --config vitest.config.ts",
     "build": "tsc --noEmit && vite build",
-    "prepare:vision": "node scripts/assets.mjs"
+    "prepare:vision": "node scripts/assets.mjs",
+    "prepare:sound": "node scripts/sound-assets.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "0.10.18",
+    "onnxruntime-web": "1.20.1",
     "pdfjs-dist": "^4.10.38"
   },
   "devDependencies": {

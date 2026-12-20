@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "inputs": {
+    "name": "pcm",
+    "shape": [
+      1,
+      15600
+    ]
+  },
+  "outputs": {
+    "scores": "scores",
+    "embedding": "embedding"
+  },
+  "assets": {
+    "model": {
+      "path": "yamnet.onnx",
+      "size": 16077634,
+      "sha256": "0b7697d4665fe8815702d48cf205842d2a7db6f629a911677b91f027e9587681"
+    },
+    "classMap": {
+      "path": "yamnet_class_map.csv",
+      "size": 14096,
+      "sha256": "cdf24d193e196d9e95912a2667051ae203e92a2ba09449218ccb40ef787c6df2"
+    },
+    "wasm": {
+      "path": "ort-wasm-simd-threaded.wasm",
+      "size": 11246032,
+      "sha256": "207d02be4591c156b0a98f024f3d58005b5b04c92274d759fb390338c63559ea"
+    }
+  }
+}
