@@ -1,5 +1,5 @@
 import {createMarks} from './marks';
-import {mountAccess,shortcut} from './access';
+import {mountAccess,shortcut,shortcutEligible} from './access';
 import {mountReader} from './reader';
 import {available} from './actions';
 import {mountCards,fromPassage} from './cards';
@@ -225,7 +225,10 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
  if(!options.preview)mountSwitch(root);
  for(const id of ['back','next','flip','mark'])q(id.startsWith('#')?id:'#'+id).dataset.action=id;
  if(!options.preview)document.addEventListener('keydown',e=>{
-  const command=shortcut(e,access.shortcuts()&&root.dataset.collecting!=='true'&&!q('#demo-start').hidden);
+  const enabled=access.shortcuts()&&root.dataset.collecting!=='true'&&!q('#demo-start').hidden;
+  if(e.key==='m'&&shortcutEligible(e,enabled)){e.preventDefault();root.dispatchEvent(new CustomEvent('graph-toggle'));return;}
+  if(root.dataset.mode==='GRAPH_MODE')return;
+  const command=shortcut(e,enabled);
   if(!command)return;
   if(command==='demo'){const button=q<HTMLButtonElement>('#demo-start');if(!button.disabled&&button.getClientRects().length){e.preventDefault();button.click();}return;}
   const action=available(root).find(a=>a.id===command);if(action){e.preventDefault();action.run();}

@@ -1,8 +1,11 @@
 import type {Command} from './study';
 export function shortcut(e:KeyboardEvent,enabled:boolean):Command|'demo'|null {
- const el=e.target instanceof Element?e.target:null;
- if(!enabled||e.defaultPrevented||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||e.isComposing||e.repeat||document.querySelector('dialog[open]')||el?.closest('input,textarea,select,video,audio,[contenteditable]:not([contenteditable="false"])'))return null;
+ if(!shortcutEligible(e,enabled))return null;
  return ({ArrowUp:'back',ArrowDown:'next',f:'flip',h:'mark',F2:'demo'} as Record<string,Command|'demo'>)[e.key]??null;
+}
+export function shortcutEligible(e:KeyboardEvent,enabled:boolean):boolean {
+ const el=e.target instanceof Element?e.target:null;
+ return enabled&&!e.defaultPrevented&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey&&!e.isComposing&&!e.repeat&&!document.querySelector('dialog[open]')&&!el?.closest('input,textarea,select,video,audio,[contenteditable]:not([contenteditable="false"])');
 }
 export function mountAccess(root:HTMLElement):{shortcuts:()=>boolean} {
  const skip=document.createElement('a');skip.href='#study-workspace';skip.className='skip-link';skip.textContent='Skip to study workspace';root.prepend(skip);
