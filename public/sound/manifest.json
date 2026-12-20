@@ -19,8 +19,8 @@
     },
     "classMap": {
       "path": "yamnet_class_map.csv",
-      "size": 14096,
-      "sha256": "cdf24d193e196d9e95912a2667051ae203e92a2ba09449218ccb40ef787c6df2"
+      "size": 13574,
+      "sha256": "b03d48f9ebe23f69ea825193de7e736934086a12410f0af47babe897b78bc0d3"
     },
     "wasm": {
       "path": "ort-wasm-simd-threaded.wasm",

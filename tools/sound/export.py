@@ -5,6 +5,8 @@ is the unmodified TensorFlow Models YAMNet implementation beside this file.
 """
 import hashlib
 import json
+import argparse
+import os
 from pathlib import Path
 
 import numpy as np
@@ -14,7 +16,7 @@ import yamnet
 import params as yamnet_params
 
 ROOT = Path(__file__).resolve().parents[2]
-WEIGHTS = Path(r"C:\Users\egecr\AppData\Local\Temp\signsense-yamnet.h5")
+WEIGHTS = Path(os.environ.get("YAMNET_WEIGHTS", r"C:\Users\egecr\AppData\Local\Temp\signsense-yamnet.h5"))
 EXPECTED = "13c3308955bbfaef262f175ac9c40e47b134573a93984f009220dd7cc12a1744"
 OUT = ROOT / "public" / "sound"
 
@@ -28,6 +30,12 @@ def make_samples():
 
 
 def main():
+    global WEIGHTS
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--weights", type=Path, help="path to the official YAMNet HDF5 weights")
+    args = parser.parse_args()
+    if args.weights:
+        WEIGHTS = args.weights
     digest = hashlib.sha256(WEIGHTS.read_bytes()).hexdigest()
     if digest != EXPECTED:
         raise RuntimeError(f"Unexpected YAMNet weights SHA-256: {digest}")

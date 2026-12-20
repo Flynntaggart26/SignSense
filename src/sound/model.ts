@@ -20,10 +20,15 @@ export async function openModel(base:URL):Promise<{infer:(pcm:Float32Array)=>Pro
   if(!manifestResponse.ok)throw new Error('Sound manifest unavailable');
   const manifest=await manifestResponse.json() as Manifest;
   if(manifest.version!==1||manifest.inputs?.name!=='pcm'||JSON.stringify(manifest.inputs.shape)!=='[1,15600]'||manifest.outputs?.scores!=='scores'||manifest.outputs?.embedding!=='embedding')throw new Error('Unsupported sound manifest');
-  const [modelBytes,_labels,_wasm]=await Promise.all([checked(base,manifest.assets?.model),checked(base,manifest.assets?.classMap),checked(base,manifest.assets?.wasm)]);
+  const [modelBytes,labelBytes,wasmBytes]=await Promise.all([checked(base,manifest.assets?.model),checked(base,manifest.assets?.classMap),checked(base,manifest.assets?.wasm)]);
+  const labels=new TextDecoder().decode(labelBytes).trim().split(/\r?\n/);
+  if(labels.length!==522||!labels[0].startsWith('index,')||labels.slice(1).some((line,index)=>!line.startsWith(`${index},`)))throw new Error('Unexpected YAMNet class map');
+  const expectedLabels=[['349,','Doorbell'],['350,','Ding-dong'],['353,','Knock'],['384,','Telephone bell ringing'],['385,','Ringtone'],['393,','Smoke detector'],['394,','Fire alarm']];
+  if(expectedLabels.some(([id,name])=>!labels.slice(1).some(line=>line.startsWith(id)&&line.toLowerCase().includes(name.toLowerCase()))))throw new Error('YAMNet class mapping is incomplete');
   ort.env.wasm.numThreads=1;
   ort.env.wasm.proxy=false;
   ort.env.wasm.wasmPaths={wasm:new URL(manifest.assets.wasm.path,base).href};
+  ort.env.wasm.wasmBinary=new Uint8Array(wasmBytes);
   const session=await ort.InferenceSession.create(modelBytes,{executionProviders:['wasm']});
   if(!session.inputNames.includes('pcm')||!session.outputNames.includes('scores')||!session.outputNames.includes('embedding')){await session.release();throw new Error('Unexpected YAMNet graph signature');}
   return {
@@ -31,8 +36,12 @@ export async function openModel(base:URL):Promise<{infer:(pcm:Float32Array)=>Pro
       if(!(pcm instanceof Float32Array)||pcm.length!==15600||!pcm.every(Number.isFinite))throw new Error('YAMNet expects 15600 finite float samples');
       const result=await session.run({pcm:new ort.Tensor('float32',pcm,[1,15600])});
       const scores=result.scores,embedding=result.embedding;
-      if(!scores||!embedding||scores.dims.join(',')!=='1,521'||embedding.dims.join(',')!=='1,1024')throw new Error('Unexpected YAMNet output dimensions');
-      return {scores:scores.data as Float32Array,embedding:embedding.data as Float32Array};
+      if(!scores||!embedding||scores.dims.join(',')!=='1,521'||embedding.dims.join(',')!=='1,1024' || !(scores.data instanceof Float32Array)||!(embedding.data instanceof Float32Array))throw new Error('Unexpected YAMNet output dimensions');
+      const embeddingValid=embedding.data.every(Number.isFinite);
+      const maxScoreError=Math.max(...scores.data.map(value=>value<0?-value:value>1?value-1:0));
+      if(!embeddingValid||!Number.isFinite(maxScoreError)||maxScoreError>0.001)throw new Error('YAMNet returned invalid numeric values');
+      const normalizedScores=scores.data.map(value=>Math.max(0,Math.min(1,value)));
+      return {scores:normalizedScores,embedding:embedding.data};
     },
     close:()=>session.release()
   };
