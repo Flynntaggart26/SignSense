@@ -4,7 +4,7 @@ import {sample} from './mathAnalyzer';
 const number=(value:number)=>Number(value.toPrecision(3)).toString();
 
 export function draw(canvas:HTMLCanvasElement,plot:Plot,x:number,active:Curve):void {
- const rect=canvas.getBoundingClientRect(),ratio=window.devicePixelRatio||1;
+ const rect=canvas.getBoundingClientRect(),ratio=Math.min(3,Math.max(2,window.devicePixelRatio||1));
  const width=Math.max(1,rect.width),height=Math.max(1,rect.height);
  canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
  const ctx=canvas.getContext('2d');if(!ctx)return;

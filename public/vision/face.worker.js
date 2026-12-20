@@ -45,7 +45,26 @@ scope.onmessage = async (event) => {
       const x = values[8], z = values[10];
       if (Number.isFinite(x) && Number.isFinite(z) && Math.hypot(x, z) > 1e-6) yaw = Math.atan2(x, z) * 180 / Math.PI;
     }
-    scope.postMessage({ type: 'frame', yaw, at });
+    let pitch = null;
+    if (matrices.length === 1) {
+      const values = matrices[0].data;
+      const y = values[9], z = values[10];
+      if (Number.isFinite(y) && Number.isFinite(z) && Math.hypot(y, z) > 1e-6) pitch = Math.atan2(-y, z) * 180 / Math.PI;
+    }
+    let gazeX = null, gazeY = null;
+    const landmarks = result.faceLandmarks?.[0];
+    // Measure each iris inside its eye, independent of where the face is in the frame.
+    if (matrices.length === 1 && landmarks?.length >= 478) {
+      const ratios = [[468,33,133,159,145],[473,362,263,386,374]].map(([center,a,b,top,bottom])=>{
+        const width = landmarks[b].x - landmarks[a].x;
+        const opening = landmarks[bottom].y - landmarks[top].y;
+        if (width < .008 || opening < .11 * width) return null;
+        return (landmarks[center].x-landmarks[a].x)/width;
+      });
+      if (ratios.every(r=>r !== null && r >= 0 && r <= 1))
+        gazeX = (ratios[0]+ratios[1])/2 - .5;
+    }
+    scope.postMessage({ type: 'frame', yaw, pitch, gazeX, gazeY, at });
   } catch (error) {
     scope.postMessage({ type: 'error', message: error instanceof Error ? error.message : 'Face tracking failed' });
   } finally { image.close(); busy = false; }

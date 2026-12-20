@@ -12,7 +12,11 @@ export function mountReader(host:HTMLElement,replace:(file:File|string)=>Promise
   host.dispatchEvent(new Event('passagechange'));
   const scan=el.dataset.scan==='true';root.dataset.markable=String(!scan);
   const mark=root.querySelector<HTMLButtonElement>('#mark');if(mark)mark.disabled=scan||root.dataset.collecting==='true';
-  if(scan)host.scrollTop=bounds(el)[0];else el.scrollIntoView({block:'nearest',behavior:'instant'});
+  if(scan)host.scrollTop=bounds(el)[0];else {
+    const rect=el.getBoundingClientRect(),viewport=host.getBoundingClientRect();
+    if(rect.top<viewport.top)host.scrollTop+=rect.top-viewport.top;
+    else if(rect.bottom>viewport.bottom)host.scrollTop+=rect.bottom-viewport.bottom;
+  }
   announce(root,`Page ${el.dataset.page}. ${scan?'Scanned image. Text extraction and highlighting unavailable.':el.textContent??''}`);
   return true;
  };

@@ -33,7 +33,7 @@ export function installMode(root:HTMLElement):{get:()=>Mode,set:(mode:Mode)=>voi
   workspace.hidden=mode==='GRAPH_MODE';workspace.inert=mode==='GRAPH_MODE';
   panel.hidden=mode!=='GRAPH_MODE';
   button.setAttribute('aria-pressed',String(mode==='GRAPH_MODE'));
-  button.textContent=mode==='GRAPH_MODE'?'Reading':'Graph exploration';
+  button.setAttribute('title',mode==='GRAPH_MODE'?'Return to reading':'Explore graphs with sound and vibration');
   if(mode==='GRAPH_MODE')panel.querySelector<HTMLElement>('h2')!.focus();else returnFocus.focus();
  };
  button.onclick=()=>set(get()==='READING_MODE'?'GRAPH_MODE':'READING_MODE');

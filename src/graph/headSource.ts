@@ -1,4 +1,4 @@
-export type HeadFrame={yaw:number|null;at:number;status?:'camera-ended'|'camera-error'|'worker-error'|'stopped'};
+export type HeadFrame={yaw:number|null;pitch?:number|null;gazeX?:number|null;gazeY?:number|null;at:number;status?:'camera-ended'|'camera-error'|'worker-error'|'stopped'};
 export type HeadSource={subscribe:(fn:(frame:HeadFrame)=>void)=>()=>void;start:()=>Promise<void>;stop:()=>void};
 
 export function notifyHeadClosed(emit:(frame:HeadFrame)=>void,at:number,status:HeadFrame['status'],close:()=>void):void {
@@ -42,7 +42,7 @@ export function createFaceSource():HeadSource {
    await video.play();
    const frame=()=>{if(run!==generation||closed||!video||!worker)return;if(video.readyState>=2){const bitmap= createImageBitmap(video);void bitmap.then(image=>{if(run!==generation||closed){image.close();return}worker?.postMessage({type:'frame',image,at:performance.now()},[image])}).catch(()=>{});}raf=requestAnimationFrame(frame)};
    frame();stream.getVideoTracks().forEach(track=>track.addEventListener('ended',()=>stop('camera-ended'),{once:true}));
-  }catch(error){stop('camera-error');throw error}
+  }catch(error){if(run===generation)stop('camera-error');throw error}
  };
  return {subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn)},start,stop};
 }

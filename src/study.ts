@@ -114,9 +114,13 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
      canvas.width = canvas.height = 0;
      const paint = async () => {
        if (!valid() || canvas.dataset.rendered || renders.has(canvas)) return;
-       canvas.width = viewport.width;
-       canvas.height = viewport.height;
-       const render = page.render({canvasContext:canvas.getContext('2d')!, viewport});
+       // Supersample vector text without changing layout or retaining oversized bitmaps.
+       const scale = Math.min(2.5, 1600 / viewport.width, 4096 / viewport.height,
+         Math.sqrt(4_000_000 / (viewport.width * viewport.height)));
+       const sharp = page.getViewport({scale:1.15 * scale});
+       canvas.width = Math.ceil(sharp.width);
+       canvas.height = Math.ceil(sharp.height);
+       const render = page.render({canvasContext:canvas.getContext('2d')!, viewport:sharp});
        renders.set(canvas, render);
        try {
          await render.promise;
@@ -190,7 +194,7 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
      releasePdf();task=owner;observer=staged.observer;
      renders=staged.renders;
      host.replaceChildren(...target.childNodes);marks.clear();deck.clearMine();renderMarks();
-     reader.go(host.querySelector<HTMLElement>('[data-passage]')!.dataset.passage!);return true;
+     reader.go(host.querySelector<HTMLElement>('[data-passage]')!.dataset.passage!);host.scrollTo({top:0,behavior:'instant'});return true;
    }catch{await owner.destroy().catch(()=>{});if(ticket===request)q('#replacement-status').textContent='Could not open document';return false;}
  };
  const replaceSource=async(file:File|string):Promise<boolean>=>{
@@ -227,7 +231,7 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
  if(!options.preview)document.addEventListener('keydown',e=>{
   const enabled=access.shortcuts()&&root.dataset.collecting!=='true'&&!q('#demo-start').hidden;
   if(e.key==='m'&&shortcutEligible(e,enabled)){e.preventDefault();root.dispatchEvent(new CustomEvent('graph-toggle'));return;}
-  if(root.dataset.mode==='GRAPH_MODE')return;
+  if(root.dataset.mode==='GRAPH_MODE'||root.dataset.desk==='sound')return;
   const command=shortcut(e,enabled);
   if(!command)return;
   if(command==='demo'){const button=q<HTMLButtonElement>('#demo-start');if(!button.disabled&&button.getClientRects().length){e.preventDefault();button.click();}return;}
