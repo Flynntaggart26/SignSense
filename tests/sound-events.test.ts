@@ -26,11 +26,18 @@ describe('sound event detector',()=>{
     expect(disabled(scores,0)).toEqual([]);
   });
 
-  it('does not trigger from three subthreshold scores',()=>{
-    const step=detector(['bell']), scores=new Float32Array(521);
-    scores[349]=0.3;
+  it('requires two positives, releases after three lows, and respects cooldown',()=>{
+    const step=detector(['bell']), scores=new Float32Array(521), low=new Float32Array(521);
+    scores[349]=0.7;
+    low[349]=0.1;
     expect(step(scores,0)).toEqual([]);
-    expect(step(scores,480)).toEqual([]);
-    expect(step(scores,960)).toEqual([]);
+    expect(step(scores,480).map(h=>h.kind)).toEqual(['bell']);
+    expect(step(low,960)).toEqual([]);
+    expect(step(low,1440)).toEqual([]);
+    expect(step(low,1920)).toEqual([]);
+    expect(step(scores,2400)).toEqual([]);
+    expect(step(scores,2880)).toEqual([]);
+    expect(step(scores,6480)).toEqual([]);
+    expect(step(scores,6960).map(h=>h.kind)).toEqual(['bell']);
   });
 });
