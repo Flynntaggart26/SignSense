@@ -1,13 +1,32 @@
 import type {Hit,Kind} from './events';
 export type State='off'|'loading'|'permission'|'warming'|'listening'|'stopped'|'error';
 export type Capture={ready:Promise<void>;stop:()=>void};
+type WorkerMessage={type:string;session:number;hit?:Hit;message?:string};
 
-/** Fail closed until A3 supplies a verified, locally available YAMNet model. */
-export function listen(_enabled:Kind[],_emit:(hit:Hit)=>void,state:(s:State)=>void,_devices:Pick<MediaDevices,'getUserMedia'>=navigator.mediaDevices):Capture {
-  let stopped=false;
-  const ready=Promise.resolve().then(()=>{
-    if(stopped)return;
-    state('error');
-  });
-  return {ready,stop:()=>{stopped=true;}};
+/** Local only audio capture. Microphone permission is requested after the model reports ready. */
+export function listen(enabled:Kind[],emit:(hit:Hit)=>void,state:(s:State)=>void,devices:Pick<MediaDevices,'getUserMedia'>=navigator.mediaDevices):Capture {
+  const session=++serial; let stopped=false,stream:MediaStream|undefined,context:AudioContext|undefined,source:MediaStreamAudioSourceNode|undefined,worklet:AudioWorkletNode|undefined,worker:Worker|undefined,timer:number|undefined;
+  const check=()=>{if(!stopped&&(document.hidden||context?.state==='suspended'))stop();};
+  const clean=()=>{if(timer!==undefined)clearTimeout(timer);timer=undefined;window.removeEventListener('pagehide',check);document.removeEventListener('visibilitychange',check);stream?.getTracks().forEach(t=>t.stop());stream=undefined;worklet?.port.close();worklet?.disconnect();worklet=undefined;source?.disconnect();source=undefined;worker?.terminate();worker=undefined;if(context&&context.state!=='closed')void context.close();context=undefined;};
+  const stop=()=>{if(stopped)return;stopped=true;serial++;clean();state('stopped');};
+  const ready=(async()=>{
+    state('loading');
+    try {
+      worker=new Worker(new URL('./inference.worker.ts',import.meta.url),{type:'module'});
+      await new Promise<void>((resolve,reject)=>{const w=worker!;const timeout=setTimeout(()=>reject(new Error('Model load timed out')),30000);w.onmessage=e=>{const m=e.data as WorkerMessage;if(m.session!==session)return;if(m.type==='ready'){clearTimeout(timeout);resolve();}else if(m.type==='error'){clearTimeout(timeout);reject(new Error(m.message||'Model unavailable'));}};w.onerror=()=>{clearTimeout(timeout);reject(new Error('Inference worker failed'));};w.postMessage({type:'init',session,enabled,base:new URL('sound/',document.baseURI).href});});
+      if(stopped)return;
+      state('permission');stream=await devices.getUserMedia({video:false,audio:{channelCount:{ideal:1},echoCancellation:{ideal:false},noiseSuppression:{ideal:false},autoGainControl:{ideal:false}}});
+      if(stopped){stream.getTracks().forEach(t=>t.stop());stream=undefined;return;}
+      context=new AudioContext({sampleRate:16000});if(context.sampleRate!==16000)throw new Error('16 kHz audio is unavailable');await context.audioWorklet.addModule(new URL('./audio.worklet.js',import.meta.url));
+      if(stopped)return; await context.resume();source=context.createMediaStreamSource(stream);worklet=new AudioWorkletNode(context,'signsense-capture',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1]});
+      worklet.port.onmessage=e=>{if(stopped||!worker)return;const data=e.data as {type:string;samples?:Float32Array;firstSample?:number};if(data.type==='pcm'&&data.samples)worker.postMessage({type:'pcm',session,samples:data.samples,firstSample:data.firstSample},[data.samples.buffer]);};
+      worker.onmessage=e=>{if(stopped)return;const m=e.data as WorkerMessage;if(m.session!==session)return;if(m.type==='hit'&&m.hit)emit(m.hit);if(m.type==='listening'){if(timer!==undefined)clearTimeout(timer);timer=undefined;state('listening');}if(m.type==='error')stop();};
+      source.connect(worklet);worklet.connect(context.destination);state('warming');
+      const failed=()=>stop();stream.getTracks().forEach(t=>{t.addEventListener('ended',failed);t.addEventListener('mute',failed);});
+      timer=window.setTimeout(()=>stop(),3000);
+      window.addEventListener('pagehide',check);document.addEventListener('visibilitychange',check);context.addEventListener('statechange',check);
+    } catch { if(!stopped){clean();stopped=true;state('error');} }
+  })();
+  return {ready,stop};
 }
+let serial=0;
