@@ -3,6 +3,7 @@ import {mountAccess,shortcut} from './access';
 import {mountReader} from './reader';
 import {available} from './actions';
 import {mountCards,fromPassage} from './cards';
+import {mountLecture} from './lecture';
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { PDFDocumentProxy, PDFDocumentLoadingTask, RenderTask, TextItem } from 'pdfjs-dist/types/src/display/api';
@@ -42,7 +43,7 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
  </main>`;
  let section='PDF',card=0,face=false,pdfUrl:string|undefined,videoUrl:string|undefined;
  const q=<T extends HTMLElement>(s:string)=>root.querySelector<T>(s)!;
- const setTab=(tab:string)=>{section=tab;root.querySelectorAll('.tab').forEach(b=>{const active=(b as HTMLElement).dataset.tab===tab;b.classList.toggle('active',active);b.setAttribute('aria-current',active?'page':'false');});q('#reader').hidden=tab!=='PDF';q('#cards').hidden=tab!=='Cards';q('#lecture').hidden=tab!=='Lecture';q('#mode').textContent=tab==='PDF'?'Türkiye, in layers':tab==='Cards'?'Flashcards':'Lecture';q('#hint').textContent=tab==='PDF'?'Select a passage to focus it':tab==='Cards'?'Three geography questions':videoUrl?'Local video':'A short captioned lesson';q<HTMLButtonElement>('#back').hidden=tab==='Lecture';q<HTMLButtonElement>('#next').hidden=tab==='Lecture';q<HTMLButtonElement>('#mark').hidden=tab!=='PDF';q<HTMLButtonElement>('#flip').hidden=tab==='PDF';q<HTMLButtonElement>('#flip').innerHTML=tab==='Lecture'?'Play / pause <kbd>F</kbd>':'Flip <kbd>F</kbd>';};
+ const setTab=(tab:string)=>{if(section==='Lecture'&&tab!=='Lecture')lecture.leave();section=tab;root.querySelectorAll('.tab').forEach(b=>{const active=(b as HTMLElement).dataset.tab===tab;b.classList.toggle('active',active);b.setAttribute('aria-current',active?'page':'false');});q('#reader').hidden=tab!=='PDF';q('#cards').hidden=tab!=='Cards';q('#lecture').hidden=tab!=='Lecture';q('#mode').textContent=tab==='PDF'?'Türkiye, in layers':tab==='Cards'?'Flashcards':'Lecture';q('#hint').textContent=tab==='PDF'?'Select a passage to focus it':tab==='Cards'?'Three geography questions':videoUrl?'Local video':'A short captioned lesson';q<HTMLButtonElement>('.actions #back').hidden=tab==='Lecture';q<HTMLButtonElement>('.actions #next').hidden=tab==='Lecture';q<HTMLButtonElement>('#mark').hidden=tab!=='PDF';q<HTMLButtonElement>('.actions #flip').hidden=tab==='PDF';q<HTMLButtonElement>('.actions #flip').innerHTML=tab==='Lecture'?'Play / pause <kbd>F</kbd>':'Flip <kbd>F</kbd>';};
  root.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>setTab((b as HTMLElement).dataset.tab!)));
 
  const host = q('#reader');
@@ -255,6 +256,7 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
  q('#cancel-replace').onclick=()=>{pending=undefined;confirmation.close();};confirmation.oncancel=()=>{pending=undefined;};
  const video = q<HTMLVideoElement>('video.lesson');
  const track = q<HTMLTrackElement>('video.lesson track');
+ const lecture=mountLecture(video,q('#lecture'));
  const caption = q('.caption');
  const originalCaption = caption.textContent;
  const originalPoster = video.poster;
@@ -262,10 +264,10 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
    const f = (e.target as HTMLInputElement).files?.[0];
    if (!f) return;
    if (videoUrl) URL.revokeObjectURL(videoUrl);
-   videoUrl = URL.createObjectURL(f);
+   videoUrl = undefined;
    track.remove();
    video.removeAttribute('poster');
-   video.src = videoUrl;
+   lecture.load(f);
    caption.textContent = f.name;
    if (section === 'Lecture') q('#hint').textContent = 'Local video';
  };

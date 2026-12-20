@@ -252,3 +252,5 @@ dialog label { display:flex;align-items:center;gap:1rem;margin-block:1rem; }
 #paste-dialog label{display:block}
 #passage-text{display:block;width:100%;min-height:10rem}
 @media(min-width:901px){#reader{height:clamp(220px,calc(100dvh - 555px),440px)}}
+
+.lecture-tools{display:grid;gap:.75rem;margin-top:1rem}.lecture-tools #transcript{max-height:18rem;overflow:auto;scrollbar-gutter:stable}.lecture-tools #transcript button{text-align:left;width:100%;min-height:2.75rem}.lecture-tools #transcript [aria-current=true]{outline:2px solid currentColor;outline-offset:2px}.lecture-tools label{display:grid;gap:.35rem}
