@@ -10,7 +10,7 @@ const labels:Record<Kind,string>={bell:'Possible doorbell',knock:'Possible knock
 
 export function mountSound(root:HTMLElement):SoundPanel {
  const section=document.createElement('section');section.className='sound-panel';section.setAttribute('aria-label','Sound alerts');
- section.innerHTML=`<div class="sound-panel-head"><div><p class="eyebrow">OPTIONAL · ON DEVICE</p><h2>Sound alerts</h2><p id="sound-state" role="status">Microphone off</p></div><button type="button" id="sound-toggle">Close sound alerts</button></div>
+ section.innerHTML=`<div class="sound-panel-head"><div><p class="eyebrow">OPTIONAL · ON DEVICE</p><h2>Sound alerts</h2><p id="sound-state" role="status">Microphone off</p></div><button type="button" id="sound-toggle" data-action="sound-toggle">Close sound alerts</button></div>
  <div class="sound-panel-controls"><label>Alert type <select id="sound-kind">${kinds.map(k=>`<option value="${k}">${labels[k]}</option>`).join('')}</select></label><button type="button" id="sound-try" data-action="sound-try">Try an alert</button><button type="button" id="sound-start" data-action="sound-start" disabled>Start listening</button><button type="button" id="sound-stop" data-action="sound-stop" disabled>Stop listening</button></div>
  <p class="sound-note">Live listening is being prepared and is currently unavailable.</p>
  <div id="sound-alert" class="sound-alert" hidden><span class="sound-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M8 22h6l15-12v28L14 26H8z"/><path d="M35 17q8 7 0 14M39 12q13 12 0 24"/></svg></span><div><strong id="sound-alert-title"></strong><p id="sound-alert-meta"></p><span id="sound-haptic-status" role="status"></span></div><button type="button" id="sound-dismiss" data-action="sound-dismiss">Dismiss</button></div>
