@@ -17,8 +17,9 @@ Plans: [sound alerts](plans/2026-12-20-sound-alerts.md) · [personal sounds](pla
 - `npm run build` — passed.
 - `npm test` — 37 passed, 1 skipped.
 - `python -m pytest tests/test_sound_metrics.py` with `.venv-sound` — 3 passed.
-- Production preview Playwright suite — 8 passed, including offline reload, live oscillator stream, panel gate, privacy, positive teaching/profile match, save-denied fallback and teaching retry.
-- Dev-server source-module Playwright suite — 6 passed, including browser YAMNet parity against the original TensorFlow fixtures, profile validation, reload/forget and storage denial.
+- Full SignSense dev Playwright regression suite — 52 passed, 2 skipped because offline-cache and sound-network tests require a production preview. Accessibility audit, single-switch, mobile layout, tour and privacy tests passed.
+- Production preview sound Playwright suite — 9 passed, including offline reload, live oscillator stream, panel gate, privacy, positive teaching/profile match, save-denied fallback and teaching retry.
+- Source-module browser checks — YAMNet parity against original TensorFlow fixtures and profile validation, reload/forget and storage denial passed. A one-off model parity browser context teardown was retried in isolation and passed.
 - No real microphone or camera was used. Browser capture checks use oscillator streams only.
 
 ## Evidence boundary
