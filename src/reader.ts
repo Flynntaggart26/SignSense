@@ -17,7 +17,7 @@ export function mountReader(host:HTMLElement,replace:(file:File|string)=>Promise
   return true;
  };
  const view=(mode:'original'|'reading')=>{host.classList.toggle('reading-view',mode==='reading');const el=selected();if(el)go(el.dataset.passage!);};
- const controls=document.createElement('div');controls.className='reader-controls';controls.innerHTML='<button type="button">Original view</button><button type="button">Reading view</button><label>Text size <select><option value="100">100%</option><option value="125">125%</option><option value="150">150%</option><option value="200">200%</option></select></label><label>Line spacing <select><option value="1.5">1.5</option><option value="2">2</option></select></label>';
+ const controls=document.createElement('div');controls.className='reader-controls';controls.innerHTML='<button type="button" id="original-view" data-action="original-view">Original view</button><button type="button" id="reading-view" data-action="reading-view">Reading view</button><label>Text size <select><option value="100">100%</option><option value="125">125%</option><option value="150">150%</option><option value="200">200%</option></select></label><label>Line spacing <select><option value="1.5">1.5</option><option value="2">2</option></select></label>';
  host.before(controls);
  const buttons=controls.querySelectorAll('button');buttons[0].onclick=()=>view('original');buttons[1].onclick=()=>view('reading');
  const selects=controls.querySelectorAll('select');selects[0].onchange=()=>{host.style.setProperty('--reading-size',`${Number(selects[0].value)/100}rem`);selected()?.scrollIntoView({block:'nearest',behavior:'instant'});};selects[1].onchange=()=>{host.style.setProperty('--reading-spacing',selects[1].value);selected()?.scrollIntoView({block:'nearest',behavior:'instant'});};
@@ -27,4 +27,5 @@ export function mountReader(host:HTMLElement,replace:(file:File|string)=>Promise
   const next=elements()[elements().indexOf(el)+delta];if(next){go(next.dataset.passage!);if(delta<0&&next.dataset.scan==='true')host.scrollTop=bounds(next)[1];}
  }};
 }
+
 
