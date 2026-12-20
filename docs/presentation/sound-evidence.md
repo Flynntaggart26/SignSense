@@ -1,17 +1,15 @@
 # Sound alert evidence and evaluation
 
-## What the prototype establishes
+## Current evidence
 
-The event detector uses YAMNet class scores for generic bell, knock, phone, and alarm-like sounds. A locally taught personal profile compares a YAMNet embedding with three user-approved examples and a background embedding. Personal matching is an experimental aid; it does not establish that a sound is safe, urgent, or correctly identified.
+There is no consented audio dataset in this checkout. Tests use synthetic model scores and simulated UI alerts. They confirm selected software behavior only; they do not establish acoustic recognition accuracy or performance on real microphones, rooms, people, distance, reverberation, or competing sounds. No precision, recall, false-alert rate, latency, or robustness result is reported.
 
-The merge unit test is a deterministic software check: with synthetic score arrays and a supplied personal score, it checks that a bell-like event produces one alert, the personal bell label takes precedence, and an alarm event remains independent. It also checks the personal event's two-positive confirmation and three-low-frame reset. This does not measure recognition accuracy in a room.
+No raw recordings or evaluation reports are committed. The evaluation helper accepts timestamped reference intervals and event predictions. It matches each positive reference to at most one same-kind event from the reference start through 1.5 seconds after its end. Unmatched predictions count as false positives and unmatched references as misses. False alerts per hour use only events overlapping reference rows marked `negative: true`; the supplied duration must represent the separate negative stream.
 
-## Evaluation still required
+## Release criteria
 
-No accuracy, sensitivity, false alarm rate, or robustness claim is made. There is no user audio dataset, and no real student audio or saved personal profiles are included in the test corpus. The unit tests do not represent microphones, rooms, distance, reverberation, competing voices, or device variation.
+Each category needs at least 30 positive events and 10 hours of separate negative stream, with precision ≥0.90, recall ≥0.85, false alerts/hour ≤0.2, and p95 alert latency ≤2500 ms. `eligible()` rejects missing, non-finite, or failing metrics. These are project targets, not achieved results. All catalog categories are currently marked ineligible for live release. Alarm-like alerts remain experimental and require separate approval even if they meet the numeric targets.
 
-A responsible evaluation should compare generic and personalized bell detection using consented, held-out recordings from another day or room. For kettle profiles, include human whistling, music, classroom speech, and similar pitched signals as negative examples. Report the number and conditions of trials, misses, and false alerts. A successful fourth teaching example alone is not an accuracy result.
+## Safety and privacy
 
-## Safety and privacy limits
-
-Sound alerts are supplementary and experimental. They are not emergency detection, a wake-up system, or a safety guarantee. Keep camera and microphone permissions independent. Audio, embeddings, and event history stay on-device; do not upload them for evaluation. Do not use real student recordings in a shared test repository.
+Sound alerts are supplementary and experimental. They are not emergency detection, a wake-up system, or a safety guarantee. Keep camera and microphone permissions independent. Audio, embeddings, and event history must stay on-device; do not upload them for evaluation. Do not collect or commit real student recordings.

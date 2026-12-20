@@ -35,3 +35,7 @@ npx playwright test
 ```
 
 The manual GitHub Pages workflow checks tests/build/browser privacy and uploads only `dist/`. It does not deploy or publish the site. A real-data model, reference-laptop performance, and cross-user accuracy require collected trials and measurement before live commands can be enabled.
+
+## Sound alert status
+
+The sound alert example is a synthetic UI simulation. This checkout has no consented audio evaluation dataset, so no recognition accuracy, false-alert rate, latency, or device performance claim is available. Live sound categories remain gated pending per-category evaluation evidence. See the [sound demonstration notes](docs/presentation/sound-demo.md) and [evaluation limits](docs/presentation/sound-evidence.md).

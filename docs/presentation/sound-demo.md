@@ -1,18 +1,16 @@
 # Sound alert demonstration notes
 
-## Demonstration sequence
+## 60-second run-through
 
-1. Start with sound monitoring off and show that camera use does not require microphone permission.
-2. Explain that sound monitoring begins only after the visible control is activated, on a secure page or localhost.
-3. Use a prepared, consented lab recording or synthetic detector fixture. Do not request a live audience member's microphone audio.
-4. Demonstrate general bell and alarm events, then show a locally taught personal bell. Explain that a personal bell and a generic bell share one active alert lock while alarm alerts remain independent.
-5. If demonstrating a kettle profile, include an example of a similar pitched sound that should not count as a successful recognition claim.
-6. Show pause/stop and profile forget controls. Do not imply that the app detects emergencies reliably.
+- **0–10 seconds:** Show sound monitoring off. Explain that microphone access is separate from camera access, requires a visible user action, and audio remains local.
+- **10–30 seconds:** Choose **Try an alert** to show the synthetic possible-doorbell example. This is a UI simulation; it does not play or classify environmental audio.
+- **30–45 seconds:** Dismiss the example with its visible control and show that the page remains usable without microphone permission.
+- **45–60 seconds:** State the evidence limits below and show the evidence table. Do not demonstrate or claim live recognition as validated.
 
-## Presenter wording
+## Evidence and limits
 
-"This is an experimental sound cue. A local profile can help match a sound the user taught, but these examples do not establish accuracy across rooms, devices, or people. No real student recordings are part of the test dataset. The alert is supplementary and cannot replace direct attention or emergency procedures."
+There is no consented audio evaluation dataset in this checkout. Existing checks use synthetic score arrays and UI simulations only. They do not measure precision, recall, false alerts per hour, latency, device performance, or robustness across rooms. No accuracy percentage or success rate is available.
 
-## Evidence to report
+The synthetic example demonstrates presentation behavior, not recognition. Generic sound categories and personal profiles remain gated from live release until each category has at least 30 positive events, 10 hours of separate negative stream, precision of at least 0.90, recall of at least 0.85, no more than 0.2 false alerts/hour, and p95 alert latency no greater than 2500 ms. Alarm-like alerts also require separate approval and remain experimental.
 
-The merge test confirms software behavior for synthetic inputs, including bell coalescing and independent alarm output. It is not an acoustic evaluation. If reporting a future comparison, describe the held-out recordings, room and device conditions, negative examples, misses, and false alerts. Do not turn one successful verification attempt into an accuracy percentage.
+Sound alerts are supplementary. They are not emergency detection, a wake-up system, or a safety guarantee. The app cannot distinguish sounds it produces from similar external sounds reliably without evaluation.
