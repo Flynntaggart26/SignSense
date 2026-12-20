@@ -39,16 +39,20 @@ export function analyze(s:Source,b:Bounds):Plot {
  const f=compileCurve(s.f),g=s.g===undefined?undefined:compileCurve(s.g),curves:Partial<Record<Curve,Fn>>={f};if(g)curves.g=g;
  const width=b.xMax-b.xMin,span=b.yMax-b.yMin,base=4096;let evaluations=0,uncertain=false;
  const evalFn=(fn:Fn,x:number)=>{if(++evaluations>65536){uncertain=true;return null}return fn(x)};
- for(const c of ['f','g'] as const){const fn=curves[c];if(!fn)continue;const xs:number[]=[],ys:(number|null)[]=[];for(let i=0;i<=base;i++){const x=b.xMin+width*i/base;xs.push(x);ys.push(evalFn(fn,x));}
+ for(const c of ['f','g'] as const){const fn=curves[c];if(!fn)continue;const xs:number[]=[],ys:(number|null)[]=[];
+  const subdivide=(a:number,ya:number|null,z:number,yz:number|null,depth:number)=>{const m=(a+z)/2,ym=evalFn(fn,m);if(depth<8&&evaluations<65536&&(!finite(ya)||!finite(yz)||!finite(ym)||Math.abs(ym-(ya+yz)/2)>span*.0025)){subdivide(a,ya,m,ym,depth+1);subdivide(m,ym,z,yz,depth+1);}else{if(depth===8&&finite(ya)&&finite(yz)&&finite(ym)&&Math.abs(ym-(ya+yz)/2)>span*.0025)uncertain=true;xs.push(a);ys.push(ya);}};
+  for(let i=0;i<base;i++){const a=b.xMin+width*i/base,z=b.xMin+width*(i+1)/base,ya=evalFn(fn,a),yz=evalFn(fn,z);subdivide(a,ya,z,yz,0);}xs.push(b.xMax);ys.push(evalFn(fn,b.xMax));
   const seg:XY[][]=[];let current:XY[]=[];
   const push=(x:number,y:number|null)=>{if(!finite(y)){if(current.length>1)seg.push(current);current=[];return}const p={x,y:Math.max(b.yMin,Math.min(b.yMax,y))};if(!clampY(y,b)){if(current.length>1)seg.push(current);current=[];return}current.push(p)};
   for(let i=0;i<base;i++){const x0=xs[i],x1=xs[i+1],y0=ys[i],y1=ys[i+1],xm=(x0+x1)/2,ym=evalFn(fn,xm);if(!finite(y0)||!finite(y1)||!finite(ym)){push(x0,null);push(x1,y1);continue}if(Math.abs(ym-(y0+y1)/2)>span*.0025){uncertain=true;}
    push(x0,y0);if(y0===0||y0*y1<0){const root=y0===0?x0:bisect(fn,x0,y0,x1,y1);if(root!==null&&continuousRoot(fn,root,b)){const ry=fn(root)!;points.push({x:root,y:ry,kind:'root',curve:c});}}
   }push(xs[base],ys[base]);if(current.length>1)seg.push(current);segments[c]=seg;
-  extrema(fn,xs,b,c,points);
+  for(const x of [b.xMin,b.xMax]){const y=fn(x);if(finite(y)&&Math.abs(y)<=1e-7&&continuousRoot(fn,x,b))points.push({x,y,kind:'root',curve:c});}extrema(fn,xs,b,c,points);
  }
  if(g&&s.f!==s.g){const diff:Fn=x=>{const a=f(x),z=g(x);return finite(a)&&finite(z)?a-z:null};const n=4096;let px=b.xMin,py=diff(px);if(py===0&&f(px)!==null&&g(px)!==null)points.push({x:px,y:f(px)!,kind:'intersection',curve:'both'});
-  for(let i=1;i<=n;i++){const x=b.xMin+width*i/n,y=diff(x);if(finite(py)&&finite(y)&&(py===0||y===0||py*y<0)){const rx=py===0?px:bisect(diff,px,py,x,y);if(rx!==null&&continuousRoot(diff,rx,b)){const fy=f(rx),gy=g(rx);if(finite(fy)&&finite(gy)&&Math.abs(fy-gy)<=1e-7)points.push({x:rx,y:(fy+gy)/2,kind:'intersection',curve:'both'});}}px=x;py=y;}}
+  for(let i=1;i<=n;i++){const x=b.xMin+width*i/n,y=diff(x);if(finite(py)&&finite(y)&&(py===0||y===0||py*y<0)){const rx=py===0?px:bisect(diff,px,py,x,y);if(rx!==null&&continuousRoot(diff,rx,b)){const fy=f(rx),gy=g(rx);if(finite(fy)&&finite(gy)&&Math.abs(fy-gy)<=1e-7)points.push({x:rx,y:(fy+gy)/2,kind:'intersection',curve:'both'});}}px=x;py=y;}
+  const approx:Point[]=[];extrema(diff,Array.from({length:n+1},(_,i)=>b.xMin+width*i/n),b,'f',approx);for(const q of approx){if(Math.abs(q.y)<=1e-7){const fy=f(q.x),gy=g(q.x);if(finite(fy)&&finite(gy)&&Math.abs(fy-gy)<=1e-7)points.push({x:q.x,y:(fy+gy)/2,kind:'intersection',curve:'both'});}}
+ }
  if(g&&s.f===s.g)notes.push('The curves overlap across the plotted interval.');
  if(uncertain)notes.push('Approximate results — narrow the range');
  return {bounds:b,segments,points:dedupe(points,width),notes};

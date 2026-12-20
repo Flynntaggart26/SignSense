@@ -27,4 +27,12 @@ describe('graph math analysis',()=>{
   expect(p.points.some(q=>q.kind==='min'&&q.x===1)).toBe(true);
   expect(sample(p,'f',2.5)).toBeNull();
  });
+ it('finds endpoint and off-grid tangencies, cuts poles and limits coincidence output',()=>{
+  expect(analyze({f:'sin(x)'},{xMin:-Math.PI,xMax:Math.PI,yMin:-2,yMax:2}).points.filter(p=>p.kind==='root').map(p=>p.x)).toEqual(expect.arrayContaining([-Math.PI,0,Math.PI]));
+  const tangent=analyze({f:'(x-0.3)^2',g:'0'},b).points.filter(p=>p.kind==='intersection');
+  expect(tangent.some(p=>Math.abs(p.x-.3)<1e-6)).toBe(true);
+  expect(analyze({f:'1/(x-0.123)'},b).segments.f.length).toBeGreaterThan(1);
+  const same=analyze({f:'x^2',g:'x^2'},b);expect(same.points.filter(p=>p.kind==='intersection')).toHaveLength(0);expect(same.notes.length).toBeGreaterThan(0);
+  expect(analyze({f:'1/x'},{xMin:-1,xMax:1,yMin:-.1,yMax:.1}).notes).toContain('Approximate results — narrow the range');
+ });
 });
