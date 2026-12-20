@@ -2,6 +2,7 @@ import {createMarks} from './marks';
 import {mountAccess,shortcut} from './access';
 import {mountReader} from './reader';
 import {available} from './actions';
+import {mountCards,fromPassage} from './cards';
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { PDFDocumentProxy, PDFDocumentLoadingTask, RenderTask, TextItem } from 'pdfjs-dist/types/src/display/api';
@@ -12,7 +13,7 @@ const resets=new WeakMap<HTMLElement,()=>Promise<boolean>>();
 export function resetStudy(root:HTMLElement):Promise<boolean>{return resets.get(root)?.()??Promise.resolve(false);}
 export function mountStudy(root:HTMLElement):(command:Command)=>void {
  root.dataset.markable='true';
- root.innerHTML=`<main class="shell">
+  root.innerHTML=`<main class="shell">
   <header class="topbar">
    <a class="brand" href="./" aria-label="SignSense study desk"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M7 29c4-6 8-9 13-9s9 3 13 9"/><path d="M9 13c4 4 7 6 11 6s8-2 11-6"/><circle cx="20" cy="20" r="16"/></svg></span><span class="brand-name">SignSense<small>PRIVATE STUDY DESK</small></span></a>
    <div class="session-meta"><span class="session-dot"></span><span>ON THIS DEVICE</span><span class="session-divider"></span><span>NO ACCOUNT · NO CLOUD INFERENCE</span></div>
@@ -46,6 +47,7 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
 
  const host = q('#reader');
  const reader = mountReader(host,file=>replaceSource(file));
+ const deck=mountCards(q('#cards'),reader);
  const marks=createMarks();
  let request=0;
  let generation=0;
@@ -184,7 +186,7 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
      if(!staged||ticket!==request){if(staged)staged.observer?.disconnect();await owner.destroy();return false;}
      releasePdf();task=owner;observer=staged.observer;
      renders=staged.renders;
-     host.replaceChildren(...target.childNodes);marks.clear();renderMarks();
+     host.replaceChildren(...target.childNodes);marks.clear();deck.clearMine();renderMarks();
      reader.go(host.querySelector<HTMLElement>('[data-passage]')!.dataset.passage!);return true;
    }catch{await owner.destroy().catch(()=>{});if(ticket===request)q('#replacement-status').textContent='Could not open document';return false;}
  };
@@ -195,11 +197,11 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
      if(!paragraphs.length){q('#replacement-status').textContent='Enter some text';return false;}
      ++request;releasePdf();const layer=document.createElement('div');layer.className='text-lines';
      paragraphs.forEach((text,i)=>{const p=document.createElement('p');p.textContent=text;p.dataset.page='1';p.dataset.passage=generation+':1:'+(i+1);p.tabIndex=-1;p.onclick=p.onfocus=()=>reader.go(p.dataset.passage!);layer.append(p);});
-     host.append(layer);marks.clear();renderMarks();reader.view('reading');reader.go(layer.firstElementChild!.getAttribute('data-passage')!);
+     host.append(layer);marks.clear();deck.clearMine();renderMarks();reader.view('reading');reader.go(layer.firstElementChild!.getAttribute('data-passage')!);
      if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=undefined;return true;
    }
    const url=URL.createObjectURL(file),ok=await openPdf(url);
-   if(ok){if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=url;}else URL.revokeObjectURL(url);return ok;
+   if(ok){if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=url;deck.clearMine();}else URL.revokeObjectURL(url);return ok;
  };
  const dispatch = (command: Command) => {
    if (root.dataset.collecting === 'true') return;
@@ -227,7 +229,9 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
 
  const tools=document.createElement('div');tools.className='passage-tools';
  tools.innerHTML='<button id="saved-passages" data-action="saved-passages">Saved passages</button><button id="paste-text" data-action="paste-text">Paste text</button><button id="undo-highlight" data-action="undo-highlight">Undo highlight change</button><p>Passages are saved for this session only. PDF extraction may omit text or change reading order; scanned pages cannot be highlighted.</p><p id="replacement-status" role="status"></p><section id="saved-panel" hidden><h2 id="saved-heading" tabindex="-1">Saved passages</h2><ul id="saved-list"></ul><button id="close-saved" data-action="close-saved">Close saved passages</button></section><dialog id="paste-dialog" aria-label="Paste text"><label>Passage text<textarea id="passage-text"></textarea></label><button id="use-text" data-action="use-text">Use text</button><button id="cancel-paste">Cancel</button></dialog><dialog id="replace-dialog" aria-label="Replace document"><p>Replace this document? Saved passages will be cleared after a successful replacement.</p><button id="confirm-replace">Replace document</button><button id="cancel-replace">Cancel</button></dialog>';
+ tools.insertAdjacentHTML('beforeend','<dialog id="card-editor" aria-label="Make card"><label>Question<input id="card-question"></label><label>Answer<textarea id="card-answer"></textarea></label><p id="card-source"></p><p id="card-error" role="alert"></p><button id="save-card">Save card</button><button id="cancel-card">Cancel</button></dialog>');
  host.before(tools);
+ const editor=q<HTMLDialogElement>('#card-editor');q('#cancel-card').onclick=()=>editor.close();q('#save-card').onclick=()=>{const question=q<HTMLInputElement>('#card-question').value.trim(),answer=q<HTMLTextAreaElement>('#card-answer').value.trim();if(!question||!answer){q('#card-error').textContent='Enter a question and answer.';return;}if(editor.dataset.source){deck.add({question,answer,sourceId:editor.dataset.source});delete editor.dataset.source;}editor.close();};
  const focusPassage=()=>host.querySelector<HTMLElement>('[aria-current=true]')?.focus();
  const closeSaved=()=>{q('#saved-panel').hidden=true;focusPassage();};
  function renderMarks(){
@@ -237,14 +241,14 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
    }
    q('#mark').setAttribute('aria-pressed',String(saved.some(p=>p.id===reader.current()?.id)));
    const list=q('#saved-list');list.replaceChildren();
-   for(const passage of saved){const item=document.createElement('li');const excerpt=document.createElement('p');excerpt.textContent='Page '+passage.page+': '+passage.text;const back=document.createElement('button');back.textContent='Return to passage';back.id='return-'+passage.id;back.dataset.action='return-passage';back.onclick=()=>{setTab('PDF');reader.go(passage.id);closeSaved();};const remove=document.createElement('button');remove.textContent='Remove';remove.onclick=()=>{const index=Array.from(list.children).indexOf(item);marks.toggle(passage);renderMarks();(list.children[index]?.querySelector('button')??q('#saved-heading')).focus();};item.append(excerpt,back,remove);list.append(item);}
+   for(const passage of saved){const item=document.createElement('li');const excerpt=document.createElement('p');excerpt.textContent='Page '+passage.page+': '+passage.text;const back=document.createElement('button');back.textContent='Return to passage';back.id='return-'+passage.id;back.dataset.action='return-passage';back.onclick=()=>{setTab('PDF');reader.go(passage.id);closeSaved();};const make=document.createElement('button');make.textContent='Make card';make.onclick=()=>{const editor=q<HTMLDialogElement>('#card-editor');q<HTMLInputElement>('#card-question').value=`What did you highlight on page ${passage.page}?`;q<HTMLTextAreaElement>('#card-answer').value=passage.text;q('#card-source').textContent=`Page ${passage.page}: ${passage.text}`;editor.dataset.source=passage.id;editor.showModal();};const remove=document.createElement('button');remove.textContent='Remove';remove.onclick=()=>{const index=Array.from(list.children).indexOf(item);marks.toggle(passage);renderMarks();(list.children[index]?.querySelector('button')??q('#saved-heading')).focus();};item.append(excerpt,back,make,remove);list.append(item);}
  }
  host.addEventListener('passagechange',()=>q('#mark').setAttribute('aria-pressed',String(marks.list().some(p=>p.id===reader.current()?.id))));
  q('#saved-passages').onclick=()=>{renderMarks();q('#saved-panel').hidden=false;q('#saved-heading').focus();};q('#close-saved').onclick=closeSaved;
  q('#undo-highlight').onclick=()=>{marks.undo();renderMarks();};
  const paste=q<HTMLDialogElement>('#paste-dialog'),confirmation=q<HTMLDialogElement>('#replace-dialog');
  let pending:File|string|undefined;
- function requestReplacement(file:File|string){if(marks.list().length){pending=file;confirmation.showModal();}else void reader.replace(file);}
+ function requestReplacement(file:File|string){if(marks.list().length||deck.hasMine()){pending=file;q('#replace-dialog p').textContent='Replace this document? Saved passages and your cards from this source will be cleared after a successful replacement.';confirmation.showModal();}else void reader.replace(file);}
  q('#paste-text').onclick=()=>paste.showModal();q('#cancel-paste').onclick=()=>paste.close();
  q('#use-text').onclick=()=>{const text=q<HTMLTextAreaElement>('#passage-text').value;if(!text.trim())return;paste.close();requestReplacement(text);};
  q('#confirm-replace').onclick=()=>{const file=pending;pending=undefined;confirmation.close();if(file!==undefined)void reader.replace(file);};
