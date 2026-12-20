@@ -1,4 +1,10 @@
 import {test,expect} from '@playwright/test';
+test('graph toggle stays in reading mode during a running demo',async({page})=>{
+ await page.goto('./');await page.getByRole('button',{name:'Start demo'}).click();
+ await expect(page.locator('#tour-stop')).toBeVisible();await page.keyboard.press('m');
+ await expect(page.locator('#app')).toHaveAttribute('data-mode','READING_MODE');
+ await page.getByRole('button',{name:'Stop preview'}).click();
+});
 test('one owner, same reader',async({page})=>{
  await page.goto('./');
  const step=page.locator('#reader [aria-current=true]');

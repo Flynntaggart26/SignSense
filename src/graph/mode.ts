@@ -16,7 +16,9 @@ export function installMode(root:HTMLElement):{get:()=>Mode,set:(mode:Mode)=>voi
  const get=():Mode=>root.dataset.mode==='GRAPH_MODE'?'GRAPH_MODE':'READING_MODE';
  const set=(mode:Mode)=>{
   if(mode===get())return;
-  if(root.dataset.collecting==='true'||root.querySelector<HTMLButtonElement>('#tour-stop')?.hidden===false||root.querySelector('dialog[open]'))return;
+  const preview = root.querySelector<HTMLButtonElement>('#tour-stop, #demo-stop');
+  const teaching = root.querySelector<HTMLElement>('#sound-teach');
+  if(root.dataset.collecting==='true'||(preview&&!preview.hidden)||(teaching&&!teaching.hidden)||root.querySelector('dialog[open]'))return;
   if(mode==='GRAPH_MODE'){
    returnFocus=priorFocus();
    const video=root.querySelector<HTMLVideoElement>('video.lesson');if(video&&!video.paused)video.pause();
