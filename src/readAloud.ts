@@ -33,10 +33,13 @@ export function mountReadAloud(app: HTMLElement) {
   }
   function refresh(){
     if(current)return;
-    const previous=voices.value;
+    const previous=local[voices.selectedIndex];
     local=(synth?.getVoices()??[]).filter(v=>v.localService===true);
     voices.replaceChildren(...local.map((v,i)=>new Option(v.name.replace(/ - .+$/,'')+' · '+v.lang,String(i))));
-    if(local.length && previous && local[Number(previous)])voices.value=previous;
+    if(previous){
+      const found=local.findIndex(v=>v.voiceURI===previous.voiceURI && v.lang===previous.lang && v.name===previous.name);
+      if(found>=0)voices.selectedIndex=found;
+    }
     stop(local.length?'Only installed voices are used.':'No local voice available. Enable a system voice or try a browser with on-device speech.');
   }
   open.onclick=()=>{
@@ -59,8 +62,7 @@ export function mountReadAloud(app: HTMLElement) {
         part=active.textContent?.trim()??'';
         if(part){
           active.classList.add('narrating');
-          const r=active.getBoundingClientRect(),view=reader.getBoundingClientRect();
-          if(r.top<view.top||r.bottom>view.bottom)reader.scrollTop+=r.top-view.top-12;
+          reader.dispatchEvent(new CustomEvent('narrate-passage',{detail:active.dataset.passage}));
         }
       }
       if(!part){stop(index && current?'Finished reading.':'No readable text here. Try pasting text.');return}
@@ -86,6 +88,9 @@ export function mountReadAloud(app: HTMLElement) {
   };
   end.onclick=()=>stop('Reading stopped.');
   const leave=()=>{if(current)stop('Reading stopped.')};
+  reader.addEventListener('passagechange',()=>{
+    if(active && active.getAttribute('aria-current')!=='true')leave();
+  });
   new MutationObserver(()=>{
     if(reader.hidden||app.dataset.desk!=='study'||(active&&!reader.contains(active)))leave();
   }).observe(app,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','data-desk']});

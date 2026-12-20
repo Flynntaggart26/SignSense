@@ -31,3 +31,26 @@ test('reader uses sharp paper and the dashboard has distinct tools',async({page}
  await page.locator('#sound-open').click();
  await expect(page.locator('.sound-categories svg')).toHaveCount(5);
 });
+
+test('voice refresh keeps the selected voice and narration advances the marked passage',async({page})=>{
+ await page.addInitScript(()=>{
+   const voices=['David','Zira'].map(name=>({name,lang:'en-US',voiceURI:name,localService:true}));
+   const synth=Object.assign(new EventTarget(),{
+     getVoices:()=>voices,speak:(u:SpeechSynthesisUtterance)=>Reflect.set(window,'utterance',u),cancel(){}
+   });
+   Reflect.set(window,'reorder',()=>{voices.reverse();synth.dispatchEvent(new Event('voiceschanged'))});
+   Object.defineProperty(window,'speechSynthesis',{value:synth});
+   Object.defineProperty(window,'SpeechSynthesisUtterance',{value:class{constructor(public text:string){}}});
+ });
+ await page.goto('./');
+ await expect(page.locator('#reader [data-passage]').nth(1)).toBeAttached({timeout:20000});
+ await page.locator('#read-aloud').click();
+ await page.locator('#voice-list').selectOption({index:1});
+ await page.evaluate(()=>Reflect.get(window,'reorder')());
+ expect.soft(await page.locator('#voice-list option:checked').textContent()).toContain('Zira');
+ await page.locator('#voice-play').click();
+ await page.evaluate(()=>Reflect.get(window,'utterance').onend());
+ await expect(page.locator('#reader .narrating')).toHaveAttribute('aria-current','true',{timeout:1500});
+ await page.locator('#mark').click();
+ await expect(page.locator('#reader .narrating mark')).toHaveCount(1);
+});

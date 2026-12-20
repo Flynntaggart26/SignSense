@@ -6,7 +6,7 @@ export function mountReader(host:HTMLElement,replace:(file:File|string)=>Promise
  const elements=()=>Array.from(host.querySelectorAll<HTMLElement>('[data-passage]'));
  const selected=()=>host.querySelector<HTMLElement>('[aria-current=true]');
  const bounds=(el:HTMLElement)=>{const top=el.getBoundingClientRect().top-host.getBoundingClientRect().top+host.scrollTop;return [top,Math.max(top,top+el.getBoundingClientRect().height-host.clientHeight)];};
- const go=(id:string)=>{
+ const go=(id:string,narrating=false)=>{
   const el=elements().find(e=>e.dataset.passage===id);if(!el)return false;
   for(const p of elements()){const active=p===el;p.classList.toggle('focused',active);p.tabIndex=active?0:-1;if(active)p.setAttribute('aria-current','true');else p.removeAttribute('aria-current');}
   host.dispatchEvent(new Event('passagechange'));
@@ -17,9 +17,10 @@ export function mountReader(host:HTMLElement,replace:(file:File|string)=>Promise
     if(rect.top<viewport.top)host.scrollTop+=rect.top-viewport.top;
     else if(rect.bottom>viewport.bottom)host.scrollTop+=rect.bottom-viewport.bottom;
   }
-  announce(root,`Page ${el.dataset.page}. ${scan?'Scanned image. Text extraction and highlighting unavailable.':el.textContent??''}`);
+  if(!narrating)announce(root,`Page ${el.dataset.page}. ${scan?'Scanned image. Text extraction and highlighting unavailable.':el.textContent??''}`);
   return true;
  };
+ host.addEventListener('narrate-passage',event=>go((event as CustomEvent<string>).detail,true));
  const view=(mode:'original'|'reading')=>{host.classList.toggle('reading-view',mode==='reading');const el=selected();if(el)go(el.dataset.passage!);};
  const controls=document.createElement('div');controls.className='reader-controls';controls.innerHTML='<button type="button" id="original-view" data-action="original-view">Original view</button><button type="button" id="reading-view" data-action="reading-view">Reading view</button><label>Text size <select><option value="100">100%</option><option value="125">125%</option><option value="150">150%</option><option value="200">200%</option></select></label><label>Line spacing <select><option value="1.5">1.5</option><option value="2">2</option></select></label>';
  host.before(controls);
