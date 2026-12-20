@@ -1,0 +1,3 @@
+import type {Bounds} from './types';
+export function sweepX(b:Bounds,elapsedMs:number):number{return b.xMin+(b.xMax-b.xMin)*Math.max(0,Math.min(1,elapsedMs/3500))}
+export function createPlayback(step:(x:number,done:boolean)=>void){let frame=0,start=0,running=false;return{play:(b:Bounds)=>{if(running)return;running=true;start=performance.now();const tick=(now:number)=>{if(!running)return;const elapsed=now-start,x=sweepX(b,elapsed);step(x,elapsed>=3500);if(elapsed>=3500){running=false;frame=0;return}frame=requestAnimationFrame(tick)};frame=requestAnimationFrame(tick)},stop:()=>{running=false;if(frame)cancelAnimationFrame(frame);frame=0},active:()=>running}}

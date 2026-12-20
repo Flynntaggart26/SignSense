@@ -6,7 +6,7 @@ import {catalog} from './catalog';
 
 export function mountSoundController(root:HTMLElement,panel:SoundPanel){
  let capture:Capture|undefined,training=false;
- const status=(s:State)=>{panel.state(s);const start=root.querySelector<HTMLButtonElement>('#sound-start'),stop=root.querySelector<HTMLButtonElement>('#sound-stop');if(start)start.disabled=!!capture||training||start.dataset.gateBlocked==='true';if(stop)stop.disabled=!capture;};
+ const status=(s:State)=>{panel.state(s);window.dispatchEvent(new CustomEvent('sound-capture-state',{detail:{active:!!capture,training}}));const start=root.querySelector<HTMLButtonElement>('#sound-start'),stop=root.querySelector<HTMLButtonElement>('#sound-stop');if(start)start.disabled=!!capture||training||start.dataset.gateBlocked==='true';if(stop)stop.disabled=!capture;};
  const stop=()=>{const current=capture;if(!current)return;capture=undefined;current.stop();};
  const start=(kinds:Kind[])=>{
   if(capture||training)return;
