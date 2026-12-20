@@ -1,9 +1,10 @@
-import {mountStudy,resetStudy,type Command} from './study';
+import {mountStudy,type Command} from './study';
 import {start} from './camera';
 import {features,gate,type Point,type Label} from './gesture';
 import {csv,trialCapture,type Trial} from './collect';
 import {canRunLive,dispatchLive,predict,type Model} from './predict';
 import {replay} from './replay';
+import {openTour} from './tour';
 import './style.css';
 
 const dispatch:(command:Command)=>void=mountStudy(document.querySelector<HTMLElement>('#app')!);
@@ -20,15 +21,15 @@ if(controls){
  let classifier:Model|null=null,paused=true,progress=0,perfStart=performance.now(),resultTimes:number[]=[],skippedTimes:number[]=[],latencies:{at:number;value:number}[]=[],metricsTimer:number|undefined;
  const gestureGate=()=>gate(Number(dwellInput.value),fraction=>{progress=fraction;});let gateNow=gestureGate();
  const resetGate=()=>{gateNow=gestureGate();progress=0;poseState.textContent='Pose: — · confidence: — · dwell: 0%';};
- let demoGate=gate(400),demoCancel:(()=>void)|undefined,demoTimer:number|undefined,demoActive=false,demoRunId=0;const demoState=document.querySelector<HTMLElement>('#demo-state')!,demoStart=document.querySelector<HTMLButtonElement>('#demo-start')!,demoStop=document.querySelector<HTMLButtonElement>('#demo-stop')!;
+ let demoGate=gate(400),demoCancel:(()=>void)|undefined,demoTimer:number|undefined,demoActive=false,demoRunId=0,tour:ReturnType<typeof openTour>|undefined;const demoState=document.querySelector<HTMLElement>('#demo-state')!,demoStart=document.querySelector<HTMLButtonElement>('#demo-start')!,demoStop=document.querySelector<HTMLButtonElement>('#demo-stop')!;const tourStatus=document.createElement('p'),tourStop=document.createElement('button');tourStatus.id='tour-status';tourStatus.setAttribute('role','status');tourStop.id='tour-stop';tourStop.textContent='Stop preview';tourStop.hidden=true;document.querySelector('#app')!.append(tourStatus,tourStop);
  const updateMetrics=()=>{if(!session||!Number.isFinite(perfStart))return;const now=performance.now(),cutoff=now-60000;resultTimes=resultTimes.filter(t=>t>=cutoff);skippedTimes=skippedTimes.filter(t=>t>=cutoff);latencies=latencies.filter(v=>v.at>=cutoff);if(now<perfStart)return;const ordered=latencies.map(v=>v.value).sort((a,b)=>a-b),p=(q:number)=>ordered[Math.min(ordered.length-1,Math.floor((ordered.length-1)*q))]??0,duration=Math.max(1,Math.min(60,(now-perfStart)/1000));perfState.textContent=`Results/s: ${(resultTimes.length/duration).toFixed(1)} · skipped: ${skippedTimes.length} · p50/p95: ${ordered.length ? p(.5).toFixed(0) + "/" + p(.95).toFixed(0) + " ms" : "—"}`;};
  pauseButton.onclick=()=>{paused=!paused;liveState.textContent=paused?'Local model ready · live gestures paused':'Local model ready · live gestures enabled';pauseButton.textContent=paused?'Resume gestures':'Pause gestures';resetGate();};
  dwellInput.oninput=()=>{dwellValue.value=`${dwellInput.value} ms`;resetGate();};
  void fetch(new URL('model.json',document.baseURI)).then(response=>{if(!response.ok)throw new Error('No trained model is available');return response.json() as Promise<Model>;}).then(model=>{predict(model,Array(63).fill(0));classifier=model;liveState.textContent='Local model ready · live gestures paused';pauseButton.disabled=false;dwellInput.disabled=false;}).catch(()=>{liveState.textContent='Local model unavailable. Collect and evaluate real trials before using live gestures.';pauseButton.disabled=true;dwellInput.disabled=true;});
  document.querySelectorAll<HTMLElement>('nav .tab').forEach(tab=>tab.addEventListener('click',resetGate));
- const finishDemo=(complete:boolean)=>{demoRunId++;demoCancel?.();demoCancel=undefined;if(demoTimer!==undefined)window.clearTimeout(demoTimer);demoTimer=undefined;demoGate=gate(400);demoActive=false;startButton.disabled=false;collectToggle.disabled=false;document.querySelector<HTMLVideoElement>('video.lesson')?.pause();resetGate();demoStart.hidden=false;demoStop.hidden=true;demoState.hidden=false;demoState.textContent=complete?'Demo complete':'Demo is simulated; it never uses the camera.';};
- demoStart.onclick=()=>{if(!collection.hidden){demoState.hidden=false;demoState.textContent='Close collection before starting the demo.';return;}finishDemo(false);stop();const run=demoRunId,ready=resetStudy(document.querySelector<HTMLElement>('#app')!);const lecture=document.querySelector<HTMLVideoElement>('video.lesson')!;void lecture.play().then(()=>{lecture.pause();lecture.currentTime=0;}).catch(()=>{});demoGate=gate(400);demoActive=true;startButton.disabled=true;collectToggle.disabled=true;demoState.hidden=false;demoState.textContent='Preparing demo · simulation only · camera off';demoStart.hidden=true;demoStop.hidden=false;void ready.then(restored=>{if(!demoActive||run!==demoRunId)return;if(!restored){finishDemo(false);demoState.textContent='Demo could not restore the bundled handout. Try again.';return;}demoState.textContent='Demo running · simulation only · camera off';demoCancel=replay((pose,points,ms)=>{draw(points,points,ms);const command=demoGate({label:pose,score:1},ms);if(command)dispatch(command);},tab=>document.querySelector<HTMLElement>(`[data-tab="${tab}"]`)!.click());demoTimer=window.setTimeout(()=>finishDemo(true),30000);});};
- demoStop.onclick=()=>finishDemo(false);
+ const finishDemo=(complete:boolean)=>{demoRunId++;demoCancel?.();demoCancel=undefined;if(demoTimer!==undefined)window.clearTimeout(demoTimer);demoTimer=undefined;demoGate=gate(400);demoActive=false;startButton.disabled=false;collectToggle.disabled=false;document.querySelector<HTMLVideoElement>('video.lesson')?.pause();resetGate();tour?.close();tour=undefined;demoStart.hidden=false;demoStop.hidden=true;tourStop.hidden=true;tourStatus.textContent=complete?'Demo complete':'Demo is simulated; it never uses the camera.';};
+ demoStart.onclick=()=>{if(!collection.hidden){demoState.hidden=false;demoState.textContent='Close collection before starting the demo.';return;}finishDemo(false);stop();const run=demoRunId;const lecture=document.querySelector<HTMLVideoElement>('video.lesson');void lecture?.play().then(()=>{lecture.pause();lecture.currentTime=0;}).catch(()=>{});tour=openTour(document.querySelector<HTMLElement>('#app')!);demoGate=gate(400);demoActive=true;startButton.disabled=true;collectToggle.disabled=true;tourStatus.textContent='Preparing demo · simulation only · camera off';tourStop.hidden=false;void tour.ready.then(restored=>{if(!demoActive||run!==demoRunId)return;if(!restored){finishDemo(false);tourStatus.textContent='Demo could not restore the bundled handout. Try again.';return;}tourStatus.textContent='Demo running · simulated gestures · camera off';demoCancel=replay((pose,points,ms)=>{draw(points,points,ms);const command=demoGate({label:pose,score:1},ms);if(command)tour?.dispatch(command);},tab=>document.querySelector<HTMLElement>(`#tour-sample [data-tab="${tab}"]`)?.click());demoTimer=window.setTimeout(()=>finishDemo(true),30000);});};
+ demoStop.onclick=()=>finishDemo(false);tourStop.onclick=()=>finishDemo(false);
 
  let generation = 0;
  let rows: Trial[] = [];
@@ -79,3 +80,4 @@ if(controls){
  window.addEventListener('pagehide',stop);
 }
 export {dispatch};
+

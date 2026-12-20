@@ -13,7 +13,7 @@ export type Command = 'next'|'back'|'flip'|'mark';
 const cards=[['What is the capital of Türkiye?','Ankara'],['Which city spans two continents?','Istanbul'],['Which sea lies north of Türkiye?','Black Sea']];
 const resets=new WeakMap<HTMLElement,()=>Promise<boolean>>();
 export function resetStudy(root:HTMLElement):Promise<boolean>{return resets.get(root)?.()??Promise.resolve(false);}
-export function mountStudy(root:HTMLElement):(command:Command)=>void {
+export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:AbortSignal}={}):(command:Command)=>void {
  root.dataset.markable='true';
   root.innerHTML=`<main class="shell">
   <header class="topbar">
@@ -44,7 +44,7 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
  </main>`;
  let section='PDF',card=0,face=false,pdfUrl:string|undefined,videoUrl:string|undefined;
  const q=<T extends HTMLElement>(s:string)=>root.querySelector<T>(s)!;
- const setTab=(tab:string)=>{if(section==='Lecture'&&tab!=='Lecture')lecture.leave();section=tab;root.dataset.tab=tab;root.querySelectorAll('.tab').forEach(b=>{const active=(b as HTMLElement).dataset.tab===tab;b.classList.toggle('active',active);b.setAttribute('aria-current',active?'page':'false');});q('#reader').hidden=tab!=='PDF';q('#cards').hidden=tab!=='Cards';q('#lecture').hidden=tab!=='Lecture';q('#mode').textContent=tab==='PDF'?'Türkiye, in layers':tab==='Cards'?'Flashcards':'Lecture';q('#hint').textContent=tab==='PDF'?'Select a passage to focus it':tab==='Cards'?'Three geography questions':videoUrl?'Local video':'A short captioned lesson';q<HTMLButtonElement>('.actions #back').hidden=tab==='Lecture';q<HTMLButtonElement>('.actions #next').hidden=tab==='Lecture';q<HTMLButtonElement>('#mark').hidden=tab!=='PDF';q<HTMLButtonElement>('.actions #flip').hidden=tab==='PDF';q<HTMLButtonElement>('.actions #flip').innerHTML=tab==='Lecture'?'Play / pause <kbd>F</kbd>':'Flip <kbd>F</kbd>';};
+ const setTab=(tab:string)=>{if(section==='Lecture'&&tab!=='Lecture')lecture.leave();section=tab;root.dataset.tab=tab;delete root.dataset.switchMenu;root.querySelectorAll('.tab').forEach(b=>{const active=(b as HTMLElement).dataset.tab===tab;b.classList.toggle('active',active);b.setAttribute('aria-current',active?'page':'false');});q('#reader').hidden=tab!=='PDF';q('#cards').hidden=tab!=='Cards';q('#lecture').hidden=tab!=='Lecture';q('#mode').textContent=tab==='PDF'?'Türkiye, in layers':tab==='Cards'?'Flashcards':'Lecture';q('#hint').textContent=tab==='PDF'?'Select a passage to focus it':tab==='Cards'?'Three geography questions':videoUrl?'Local video':'A short captioned lesson';q<HTMLButtonElement>('.actions #back').hidden=tab==='Lecture';q<HTMLButtonElement>('.actions #next').hidden=tab==='Lecture';q<HTMLButtonElement>('#mark').hidden=tab!=='PDF';q<HTMLButtonElement>('.actions #flip').hidden=tab==='PDF';q<HTMLButtonElement>('.actions #flip').innerHTML=tab==='Lecture'?'Play / pause <kbd>F</kbd>':'Flip <kbd>F</kbd>';};
  root.querySelectorAll<HTMLElement>('.tab').forEach(b=>{const tab=b.dataset.tab!;b.id=`workspace-${tab.toLowerCase()}`;b.dataset.action=`workspace-${tab.toLowerCase()}`;b.addEventListener('click',()=>setTab(tab));});
 
  const host = q('#reader');
@@ -74,6 +74,7 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
    setMarkable(false);
    host.replaceChildren();
  };
+ options.signal?.addEventListener('abort',releasePdf,{once:true});
  const drawDoc = async (doc: PDFDocumentProxy, owner: PDFDocumentLoadingTask, target:HTMLElement, ticket:number) => {
    let observer:IntersectionObserver|undefined;
    const renders=new Map<HTMLCanvasElement,RenderTask>();
@@ -220,15 +221,15 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
      }
      }else if(section==='Cards'){deck.move(command);}else if(section==='Lecture'&&command==='flip'){const v=q<HTMLVideoElement>('video.lesson');if(v.paused)v.play().catch(()=>q('#play-error').textContent='Playback was blocked. Press Play on the video to retry.');else v.pause();}};
  q('#back').onclick=()=>dispatch('back');q('#next').onclick=()=>dispatch('next');q('#flip').onclick=()=>dispatch('flip');q('#mark').onclick=()=>dispatch('mark');
- const access=mountAccess(root);
- mountSwitch(root);
+ const access=options.preview?{shortcuts:()=>false}:mountAccess(root);
+ if(!options.preview)mountSwitch(root);
  for(const id of ['back','next','flip','mark'])q(id.startsWith('#')?id:'#'+id).dataset.action=id;
- document.addEventListener('keydown',e=>{
+ if(!options.preview)document.addEventListener('keydown',e=>{
   const command=shortcut(e,access.shortcuts()&&root.dataset.collecting!=='true'&&!q('#demo-start').hidden);
   if(!command)return;
   if(command==='demo'){const button=q<HTMLButtonElement>('#demo-start');if(!button.disabled&&button.getClientRects().length){e.preventDefault();button.click();}return;}
   const action=available(root).find(a=>a.id===command);if(action){e.preventDefault();action.run();}
- });
+ },options.signal?{signal:options.signal}:undefined);
 
  const tools=document.createElement('div');tools.className='passage-tools';
  tools.innerHTML='<button id="saved-passages" data-action="saved-passages">Saved passages</button><button id="paste-text" data-action="paste-text">Paste text</button><button id="undo-highlight" data-action="undo-highlight">Undo highlight change</button><p>Passages are saved for this session only. PDF extraction may omit text or change reading order; scanned pages cannot be highlighted.</p><p id="replacement-status" role="status"></p><section id="saved-panel" hidden><h2 id="saved-heading" tabindex="-1">Saved passages</h2><ul id="saved-list"></ul><button id="close-saved" data-action="close-saved">Close saved passages</button></section><dialog id="paste-dialog" aria-label="Paste text"><label>Passage text<textarea id="passage-text"></textarea></label><button id="use-text" data-action="use-text">Use text</button><button id="cancel-paste">Cancel</button></dialog><dialog id="replace-dialog" aria-label="Replace document"><p>Replace this document? Saved passages will be cleared after a successful replacement.</p><button id="confirm-replace">Replace document</button><button id="cancel-replace">Cancel</button></dialog>';
@@ -259,6 +260,7 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
  const video = q<HTMLVideoElement>('video.lesson');
  const track = q<HTMLTrackElement>('video.lesson track');
  const lecture=mountLecture(video,q('#lecture'));
+ options.signal?.addEventListener('abort',()=>lecture.dispose(),{once:true});
  const caption = q('.caption');
  const originalCaption = caption.textContent;
  const originalPoster = video.poster;
@@ -274,9 +276,9 @@ export function mountStudy(root:HTMLElement):(command:Command)=>void {
    if (section === 'Lecture') q('#hint').textContent = 'Local video';
  };
  q<HTMLInputElement>('#pdf-file').onchange=e=>{const input=e.target as HTMLInputElement,f=input.files?.[0];input.value='';if(f)requestReplacement(f);};
- window.addEventListener('pagehide',event=>{releasePdf();if(event.persisted){video.pause();return;}if(pdfUrl)URL.revokeObjectURL(pdfUrl);if(videoUrl)URL.revokeObjectURL(videoUrl);});
- window.addEventListener('pageshow',event=>{if(event.persisted)void openPdf(pdfUrl??'./demo/notes.pdf');});
+ window.addEventListener('pagehide',event=>{releasePdf();if(event.persisted){video.pause();return;}if(pdfUrl)URL.revokeObjectURL(pdfUrl);if(videoUrl)URL.revokeObjectURL(videoUrl);},options.signal?{signal:options.signal}:undefined);
+ window.addEventListener('pageshow',event=>{if(event.persisted)void openPdf(pdfUrl??'./demo/notes.pdf');},options.signal?{signal:options.signal}:undefined);
  resets.set(root,async()=>{setTab('PDF');deck.reset();q('#reader').scrollTop=0;if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=undefined;q<HTMLInputElement>('#pdf-file').value='';const pdfReady=openPdf('./demo/notes.pdf');video.pause();video.poster=originalPoster;video.append(track);caption.textContent=originalCaption;if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl=undefined;q<HTMLInputElement>('#video-file').value='';video.src='./demo/lesson.mp4';video.load();video.currentTime=0;return await pdfReady;});
- void openPdf('./demo/notes.pdf');
+ if(!options.preview)void openPdf('./demo/notes.pdf');
  return dispatch;
 }

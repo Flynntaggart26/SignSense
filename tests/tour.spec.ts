@@ -1,0 +1,8 @@
+import {test,expect} from '@playwright/test';
+test.beforeEach(async({page})=>{await page.goto('./');await expect(page.locator('#reader canvas.pdf-page[data-rendered=true]').first()).toBeVisible();});
+test('cancel late sample restore without losing real work',async({page})=>{
+ await page.locator('#mark').click();const marked=await page.locator('#reader mark').innerText();let release!:()=>void;const wait=new Promise<void>(resolve=>release=resolve);await page.route('**/demo/notes.pdf',async route=>{await wait;await route.continue();});const request=page.waitForRequest('**/demo/notes.pdf');await page.getByRole('button',{name:'Start demo'}).click();await request;await page.getByRole('button',{name:'Stop preview'}).click();release();await expect(page.locator('#reader mark')).toHaveText(marked);await expect(page.locator('#demo-start')).toBeFocused();await expect(page.locator('#camera-start')).toBeEnabled();
+});
+test('local source and notes survive the tour',async({page})=>{
+ await page.locator('#pdf-file').setInputFiles('tests/mixed.pdf');await expect(page.locator('#reader [aria-current=true]')).toContainText('Before scan');await page.locator('#mark').click();const marked=await page.locator('#reader mark').innerText();const chosen=await page.locator('#pdf-file').inputValue();await page.getByRole('button',{name:'Start demo'}).click();await expect(page.locator('#tour-sample')).toBeVisible();await expect(page.getByText('Demo running · simulated gestures · camera off')).toBeVisible();await page.getByRole('button',{name:'Stop preview'}).click();await expect(page.locator('#pdf-file')).toHaveValue(chosen);await expect(page.locator('#reader mark')).toHaveText(marked);
+});
