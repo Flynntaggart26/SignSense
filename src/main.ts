@@ -19,7 +19,7 @@ const graph=mountGraph(graphPanel);
 let wasGraph=false;
 const syncGraph=()=>{const active=mode.get()==='GRAPH_MODE';if(active&&!wasGraph)graph.enter();if(!active&&wasGraph)graph.leave();wasGraph=active};
 app.addEventListener('click',()=>queueMicrotask(syncGraph));
-app.addEventListener('graph-toggle',()=>mode.set(mode.get()==='READING_MODE'?'GRAPH_MODE':'READING_MODE'));
+app.addEventListener('graph-toggle',()=>{mode.set(mode.get()==='READING_MODE'?'GRAPH_MODE':'READING_MODE');syncGraph()});
 const workspace=app.querySelector<HTMLElement>('.workspace')!;
 const sound=mountSound(workspace);
 const soundController=mountSoundController(app,sound);
