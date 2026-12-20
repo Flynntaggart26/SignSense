@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import {afterEach,describe,expect,it,vi} from 'vitest';
+import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {listen} from '../src/sound/capture';
 
 class FakeWorker {
@@ -7,7 +7,16 @@ class FakeWorker {
   postMessage(message:{type:string;session:number}) { if(message.type==='init')queueMicrotask(()=>this.onmessage?.({data:{type:'ready',session:message.session}})); }
   terminate=vi.fn();
 }
+class FakePort {onmessage:((e:MessageEvent)=>void)|null=null;close=vi.fn();postMessage=vi.fn();start=vi.fn();}
+class FakeMessageChannel {port1=new FakePort();port2=new FakePort();}
+class FakeAudioContext extends EventTarget {
+ sampleRate=16000;state='running';audioWorklet={addModule:vi.fn(async()=>{})};destination={};
+ resume=vi.fn(async()=>{});close=vi.fn(async()=>{this.state='closed';});
+ createMediaStreamSource(){return {connect:vi.fn(),disconnect:vi.fn()};}
+}
+class FakeWorklet {port=new FakePort();connect=vi.fn();disconnect=vi.fn();constructor(..._args:unknown[]) {}}
 afterEach(()=>{vi.unstubAllGlobals();vi.restoreAllMocks();});
+beforeEach(()=>{vi.stubGlobal('AudioContext',FakeAudioContext);vi.stubGlobal('AudioWorkletNode',FakeWorklet);vi.stubGlobal('MessageChannel',FakeMessageChannel);});
 describe('sound capture lifecycle',()=>{
   it('waits for model readiness before asking for permission',async()=>{
     const media={getUserMedia:vi.fn(async()=>({getTracks:()=>[]} as unknown as MediaStream))};
