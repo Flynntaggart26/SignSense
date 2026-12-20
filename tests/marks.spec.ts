@@ -20,6 +20,17 @@ test('bad replacement preserves marks',async({page})=>{
  await page.getByRole('button',{name:'Undo highlight change',exact:true}).click();
  await expect(page.locator('#saved-list li')).toHaveCount(0);
 });
+test('same failed PDF can be selected again',async({page})=>{
+ const file={name:'bad.pdf',mimeType:'application/pdf',buffer:Buffer.from('bad')};
+ const input=page.locator('#pdf-file');
+ await page.locator('#mark').click();
+ await input.setInputFiles(file);
+ await page.getByRole('button',{name:'Replace document',exact:true}).click();
+ await expect(page.getByText('Could not open document',{exact:true})).toBeVisible();
+ await input.setInputFiles(file);
+ await page.getByRole('button',{name:'Replace document',exact:true}).click();
+ await expect(page.getByText('Could not open document',{exact:true})).toBeVisible();
+});
 test('successful replacement clears marks and undo history',async({page})=>{
  await page.locator('#mark').click();
  await page.locator('#pdf-file').setInputFiles('tests/scan.pdf');
