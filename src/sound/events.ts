@@ -12,7 +12,7 @@ const order: Kind[] = ['alarm', 'bell', 'knock', 'phone', 'personal'];
 
 type State = {evidence: boolean[]; low: number; locked: boolean; lastHit: number; lastAt: number | null};
 
-export function detector(enabled: Kind[]): Detector {
+export function detector(enabled: Kind[], personalKind?: 'bell' | 'kettle'): Detector {
   const selected = new Set(enabled);
   const states = new Map<Kind, State>();
   for (const kind of order) states.set(kind, {evidence: [], low: 0, locked: false, lastHit: -Infinity, lastAt: null});
@@ -29,9 +29,32 @@ export function detector(enabled: Kind[]): Detector {
     }
 
     const hits: Hit[] = [];
+    const personalState = states.get('personal')!;
+    const personalScore = Number.isFinite(personal) ? Math.max(0, Math.min(1, personal!)) : 0;
+    personalState.evidence.push(personalScore >= 0.7);
+    if (personalState.evidence.length > 3) personalState.evidence.shift();
+    const personalConfirmed = selected.has('personal') && !!personalKind &&
+      personalState.evidence.length >= 2 && personalState.evidence.filter(Boolean).length >= 2;
+    if (personalState.locked) {
+      personalState.low = personalScore < 0.42 ? personalState.low + 1 : 0;
+      if (personalState.low >= 3) { personalState.locked = false; personalState.low = 0; personalState.evidence = []; }
+    }
+    if (personalConfirmed && !personalState.locked) {
+      hits.push({kind: 'personal', at});
+      personalState.lastHit = at;
+      personalState.locked = true;
+      personalState.low = 0;
+      personalState.evidence = [];
+      if (personalKind === 'bell') {
+        const bellState = states.get('bell')!;
+        bellState.locked = true;
+        bellState.low = 0;
+        bellState.evidence = [];
+      }
+    }
     for (const kind of order) {
       if (!selected.has(kind)) continue;
-      if (kind === 'personal') continue; // Personal matching is introduced in phase two.
+      if (kind === 'personal') continue;
       const rule = rules[kind];
       const state = states.get(kind)!;
       const score = Math.max(...rule.ids.map(id => scores[id]));
@@ -46,6 +69,7 @@ export function detector(enabled: Kind[]): Detector {
       const confirmed = (state.evidence.length >= 2 && state.evidence.filter(Boolean).length >= 2) ||
         (kind === 'knock' && score >= 0.80);
       if (confirmed && at - state.lastHit >= rule.cooldown) {
+        if (kind === 'bell' && personalKind === 'bell' && personalConfirmed) continue;
         hits.push({kind, at});
         state.lastHit = at;
         state.locked = true;
@@ -53,6 +77,6 @@ export function detector(enabled: Kind[]): Detector {
         state.evidence = [];
       }
     }
-    return hits;
+    return hits.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
   };
 }
