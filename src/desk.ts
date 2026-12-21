@@ -1,3 +1,5 @@
+import {mountStudyStrip} from './sound/studyStrip';
+import type {mountSoundController} from './sound/controller';
 import {mountReadingFace} from './readingFace';
 import type {Command} from './study';
 import './desk.css';
@@ -24,7 +26,7 @@ function icon(key:keyof typeof paths){
  svg.innerHTML='<path d="'+paths[key]+'"/>';return svg;
 }
 
-export function mountDesk(app:HTMLElement,dispatch:(command:Command)=>void){
+export function mountDesk(app:HTMLElement,dispatch:(command:Command)=>void,controller:ReturnType<typeof mountSoundController>){
  const q=<T extends HTMLElement=HTMLElement>(s:string)=>app.querySelector<T>(s)!;
  const bar=q('.topbar'), graph=q<HTMLButtonElement>('#graph-mode-toggle'), sound=q<HTMLButtonElement>('#sound-open');
  const alerts=q('.sound-panel'), access=q<HTMLButtonElement>('.topbar > button:not(#graph-mode-toggle)');
@@ -144,6 +146,11 @@ export function mountDesk(app:HTMLElement,dispatch:(command:Command)=>void){
    if(alerts.hidden && !q('#sound-teach').hidden)q('#teach-cancel').click();
    sync();if(alerts.hidden)sound.focus();
  });
+ mountStudyStrip(app,controller,()=>{
+   if(app.dataset.tab==='Lecture')q('#workspace-pdf').click();
+   alerts.hidden=true;
+   sync();
+ },()=>sound.click());
  new MutationObserver(sync).observe(app,{attributes:true,attributeFilter:['data-mode']});
  sync();
 }

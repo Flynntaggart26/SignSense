@@ -14,6 +14,8 @@ export function createStudySession(){
       if(!live)pinned=false;
     },
     pin(){pinned=live;return pinned},
+    listening:()=>live,
+    unpin(){pinned=false},
     pinned:()=>pinned,
     accepts:(id:number)=>current(id)&&live,
     end
