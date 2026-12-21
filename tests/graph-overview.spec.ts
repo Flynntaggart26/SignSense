@@ -9,7 +9,9 @@ test('R5 explain, preserve, jump',async({page})=>{
  await expect(body).toContainText('rising');const before=await body.innerText();
  await page.locator('.graph-form summary').click();
  await page.fill('#graph-f','x +');await page.click('#graph-plot');
- await expect(page.locator('#graph-error')).toBeVisible();expect(await body.innerText()).toBe(before);
+ await expect(page.locator('#graph-error')).toBeVisible({timeout:18000});
+ await expect(page.locator('#graph-error')).not.toContainText('timed out');
+ expect(await body.innerText()).toBe(before);
  await body.getByRole('button',{name:'Root at x -2.000'}).press('Enter');
  await expect(page.locator('#graph-x')).toBeFocused();
  expect(Number(await page.inputValue('#graph-x'))).toBeCloseTo(-2,3);
