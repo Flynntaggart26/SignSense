@@ -92,7 +92,7 @@ export function mountDesk(app:HTMLElement,dispatch:(command:Command)=>void){
  const graphMain=document.createElement('div'), graphOptions=document.createElement('div');
  graphMain.className='plot-area';graphOptions.className='plot-options';
  q('#graph-panel').append(graphMain,graphOptions);
- graphMain.append(q('#graph-expression'),q('#graph-value'),q('#graph-summary'),q('#graph-canvas'),
+ graphMain.append(q('#graph-expression'),q('#graph-value'),q('#graph-summary'),q('#overview'),q('#graph-canvas'),
    q('.graph-slider-label'),q('.graph-nav'),q('#graph-points'));
  graphOptions.append(q('#graph-curve').parentElement!,q('.graph-audio'),q('.graph-head'));
  const alertOptions=document.createElement('div');

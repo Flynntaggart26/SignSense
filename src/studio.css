@@ -134,3 +134,13 @@ body{background:var(--paper);color:var(--ink)}
  #app #motion-body{display:grid;grid-template-columns:minmax(0,1fr)}
  #app #motion-body label:has(select){display:grid;grid-template-columns:minmax(0,1fr)}
 }
+#overview{margin-top:12px}
+#app #graph-panel #overview-open{color:var(--mint);border-color:#47736e}
+#overview-open::after{content:' ＋'}
+#overview-open[aria-expanded=true]::after{content:' −'}
+#overview-body{padding:16px;margin-top:10px;border-radius:16px;background:var(--paper);line-height:1.65}
+#overview-body h3{margin:0}
+#overview-body h3+p{color:var(--muted)}
+#overview-body ol{padding-inline-start:24px;font-variant-numeric:tabular-nums}
+.overview-points{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+#app .overview-points button{min-height:44px;text-align:left;white-space:normal}

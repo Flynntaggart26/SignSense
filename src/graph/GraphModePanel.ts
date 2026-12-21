@@ -1,3 +1,4 @@
+import {mountOverview} from './overviewPanel';
 import { createAnalyzer } from './analyze';
 import { sample } from './mathAnalyzer';
 import { draw } from './canvas';
@@ -47,7 +48,7 @@ export function mountGraph(host: HTMLElement): {
       <p id="graph-expression" class="graph-equation"></p>
       <label>Active curve <select id="graph-curve"><option value="f">f(x), solid</option><option value="g">g(x), dashed</option></select></label>
       <p id="graph-value" class="graph-coordinate" role="status"></p>
-      <p id="graph-summary"></p>
+      <p id="graph-summary"></p><div id="overview"></div>
       <canvas id="graph-canvas" role="img" tabindex="0" aria-label="Graph canvas. Values and critical points are available below."></canvas>
       <label class="graph-slider-label">X position <input id="graph-x" type="range" step="any"></label>
       <div class="graph-nav"><button id="graph-prev" data-action="graph-prev">Previous point</button><button id="graph-next" data-action="graph-next">Next point</button></div>
@@ -229,6 +230,10 @@ export function mountGraph(host: HTMLElement): {
     window.addEventListener('pagehide', () => stopTransient());
     document.addEventListener('visibilitychange', visibility);
     let loaded = false;
+    const overview=mountOverview(q('#overview'),()=>stopTransient(),x=>{
+        move(x,'point');
+        slider.focus();
+    });
     const load = async () => { const b: Bounds = { xMin: +q<HTMLInputElement>('#graph-xmin').value, xMax: +q<HTMLInputElement>('#graph-xmax').value, yMin: +q<HTMLInputElement>('#graph-ymin').value, yMax: +q<HTMLInputElement>('#graph-ymax').value }; const error = q('#graph-error'); playback.stop(); clearCueQueue(); engine.stop(); q<HTMLButtonElement>('#graph-play').disabled = true; q<HTMLButtonElement>('#graph-stop').disabled = true; try {
         const source: Source = csvRows ? { rows: csvRows } : { f: f.value, ...(g.value.trim() ? { g: g.value.trim() } : {}) };
         const next = await analyzer.run(source, b);
@@ -241,6 +246,7 @@ export function mountGraph(host: HTMLElement): {
         curve.disabled = !g.value.trim();
         if (curve.disabled)
             curve.value = 'f';
+        overview.update(next,curve.value as Curve);
         error.hidden = true;
         q('#graph-expression').textContent = csvRows ? `CSV data · ${csvRows.length} points` : `f(x) = ${f.value.trim()}${g.value.trim() ? ` · g(x) = ${g.value.trim()}` : ''}`;
         q('#graph-summary').textContent = next.notes.join(' ');
@@ -280,7 +286,10 @@ export function mountGraph(host: HTMLElement): {
     } };
     q<HTMLButtonElement>('#graph-csv-clear').onclick = () => { csvRows = undefined; q<HTMLInputElement>('#graph-csv').value = ''; void load(); };
     q<HTMLButtonElement>('#graph-plot').onclick = () => { csvRows = undefined; q<HTMLInputElement>('#graph-csv').value = ''; q<HTMLButtonElement>('#graph-stop').click(); void load(); };
-    q<HTMLSelectElement>('#graph-curve').onchange = () => move(+slider.value, 'point');
+    curve.onchange=()=>{
+        if(plot)overview.update(plot,curve.value as Curve);
+        move(+slider.value,'point');
+    };
     slider.oninput = () => { q<HTMLButtonElement>('#graph-stop').click(); move(+slider.value, 'key'); };
     slider.onkeydown = e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         e.preventDefault();
