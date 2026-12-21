@@ -32,3 +32,20 @@ it.each(['tilt','gaze'])('requires dwell, neutral rearming and fresh calibration
    api.stop();
  }finally{clock.mockRestore()}
 });
+it('R5 practice never navigates and exiting requires calibration',async()=>{
+ const host=document.createElement('div'),go=vi.fn(),api=mountReadingFace(host,go);
+ const click=(id:string)=>host.querySelector<HTMLButtonElement>('#'+id)!.click();
+ const choose=(id:string,v:string)=>{const el=host.querySelector<HTMLSelectElement>('#'+id)!;
+ el.value=v;el.dispatchEvent(new Event('change'))};
+ let at=0;const clock=vi.spyOn(performance,'now').mockImplementation(()=>at);
+ const feed=(pitch:number,n:number)=>{for(let i=0;i<n;i++)emit({at:at+=100,pitch,yaw:0})};
+ try{
+  choose('motion-profile','small');choose('motion-hold','500');click('motion-practice');
+  click('motion-start');await Promise.resolve();feed(0,5);click('motion-calibrate');feed(-8,6);
+  expect(host.querySelector('[role=status]')!.textContent).toContain('Practice: next');
+  click('motion-practice');feed(-8,10);expect(go).not.toHaveBeenCalled();
+  feed(0,10);click('motion-calibrate');feed(-8,6);expect(go).toHaveBeenCalledTimes(1);
+  at+=1100;feed(0,6);feed(8,8);expect(go).toHaveBeenCalledTimes(1);
+ }finally{api.stop();clock.mockRestore()}
+});
+

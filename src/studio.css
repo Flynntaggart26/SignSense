@@ -129,3 +129,8 @@ body{background:var(--paper);color:var(--ink)}
 #app .sound-categories #teach-open{display:flex;align-items:center;justify-content:center;gap:8px;border:1px dashed #778399;background:#171d26;color:var(--mint);padding:12px}
 @media(max-width:1050px){#app .sound-panel .sound-categories{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){#app .sound-panel .sound-categories{grid-template-columns:1fr}}
+#app #motion-body label:has(#motion-practice:checked){color:var(--mint)}
+@media(max-width:620px){
+ #app #motion-body{display:grid;grid-template-columns:minmax(0,1fr)}
+ #app #motion-body label:has(select){display:grid;grid-template-columns:minmax(0,1fr)}
+}
