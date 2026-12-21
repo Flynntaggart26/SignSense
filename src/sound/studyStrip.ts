@@ -20,7 +20,12 @@ export function mountStudyStrip(root:HTMLElement,controller:ReturnType<typeof mo
     <button id="strip-settings" type="button">Alert settings</button>
     <button id="strip-stop" type="button">Stop listening</button>
   </div>`;
-  q('.workspace-top').before(strip);
+  // The workspace clips its contents. Keep the strip in the document scroll container.
+  q('.shell').prepend(strip);
+  const size=new ResizeObserver(()=>{
+    document.documentElement.style.setProperty('--strip-height',strip.offsetHeight+'px');
+  });
+  size.observe(strip);
   // Preserve the original alert queue, live region and dismiss button listeners.
   const elements=['#sound-alert','#sound-repeat'].map(selector=>{
     const node=q(selector);

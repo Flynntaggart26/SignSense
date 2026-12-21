@@ -138,7 +138,7 @@ export function mountGraph(host: HTMLElement): {
         liveTimer = setTimeout(() => { liveTimer = undefined; live.textContent = [q('#graph-value').textContent, q('#graph-summary').textContent].filter(Boolean).join('. '); lastLiveAt = performance.now(); }, 500 - (now - lastLiveAt));
     } };
     const update = (x: number, source: Input) => { if (!plot)
-        return; const b = plot.bounds, c = curve.value as Curve, y = sample(plot, c, x); slider.value = String(x); const other = c === 'f' ? 'g' : 'f', otherY = g.value.trim() ? sample(plot, other, x) : null; q('#graph-value').textContent = `x = ${x.toFixed(3)} · f(x) = ${c === 'f' ? (y === null ? 'Undefined' : y.toFixed(3)) : (otherY === null ? 'Undefined' : otherY.toFixed(3))}${g.value.trim() ? ` · g(x) = ${c === 'g' ? (y === null ? 'Undefined' : y.toFixed(3)) : (otherY === null ? 'Undefined' : otherY.toFixed(3))}` : ''}`; const pts = plot.points.filter(p => p.curve === c || p.curve === 'both'); const near = pts.slice().sort((a, z) => Math.abs(a.x - x) - Math.abs(z.x - x))[0]; const epsilon = (b.xMax - b.xMin) * 1e-6, delta = near ? near.x - x : 0, kind = near?.kind === 'min' ? 'minimum' : near?.kind === 'max' ? 'maximum' : near?.kind ?? 'critical point'; const coordinate = near ? `(${near.x.toFixed(3)}, ${near.y.toFixed(3)})` : ''; const summary = near ? (Math.abs(delta) <= epsilon ? `At ${kind} ${coordinate} · current position` : `Nearest ${kind} at ${coordinate} · ${delta > 0 ? 'ahead' : 'behind'} by ${Math.abs(delta).toFixed(3)}`) : 'No detected critical points in this view.'; q('#graph-summary').textContent = [summary, ...plot.notes].filter(Boolean).join(' '); q<HTMLOListElement>('#graph-points').replaceChildren(...pts.map(p => { const li = document.createElement('li'); li.textContent = `${p.kind}: (${p.x.toFixed(4)}, ${p.y.toFixed(4)})`; return li; })); draw(canvas, plot, x, c); if (previousX !== undefined) {
+        return; const b = plot.bounds, c = curve.value as Curve, y = sample(plot, c, x); slider.value = String(x); const other = c === 'f' ? 'g' : 'f', otherY = !curve.disabled ? sample(plot, other, x) : null; q('#graph-value').textContent = `x = ${x.toFixed(3)} · f(x) = ${c === 'f' ? (y === null ? 'Undefined' : y.toFixed(3)) : (otherY === null ? 'Undefined' : otherY.toFixed(3))}${!curve.disabled ? ` · g(x) = ${c === 'g' ? (y === null ? 'Undefined' : y.toFixed(3)) : (otherY === null ? 'Undefined' : otherY.toFixed(3))}` : ''}`; const pts = plot.points.filter(p => p.curve === c || p.curve === 'both'); const near = pts.slice().sort((a, z) => Math.abs(a.x - x) - Math.abs(z.x - x))[0]; const epsilon = (b.xMax - b.xMin) * 1e-6, delta = near ? near.x - x : 0, kind = near?.kind === 'min' ? 'minimum' : near?.kind === 'max' ? 'maximum' : near?.kind ?? 'critical point'; const coordinate = near ? `(${near.x.toFixed(3)}, ${near.y.toFixed(3)})` : ''; const summary = near ? (Math.abs(delta) <= epsilon ? `At ${kind} ${coordinate} · current position` : `Nearest ${kind} at ${coordinate} · ${delta > 0 ? 'ahead' : 'behind'} by ${Math.abs(delta).toFixed(3)}`) : 'No detected critical points in this view.'; q('#graph-summary').textContent = [summary, ...plot.notes].filter(Boolean).join(' '); q<HTMLOListElement>('#graph-points').replaceChildren(...pts.map(p => { const li = document.createElement('li'); li.textContent = `${p.kind}: (${p.x.toFixed(4)}, ${p.y.toFixed(4)})`; return li; })); draw(canvas, plot, x, c); if (previousX !== undefined) {
         for (const p of gate(pts, x, b.xMax - b.xMin))
             queueCue(p);
     } previousX = x; if (source !== 'play')
@@ -243,12 +243,12 @@ export function mountGraph(host: HTMLElement): {
         slider.min = String(b.xMin);
         slider.max = String(b.xMax);
         slider.value = String(b.xMin <= 0 && b.xMax >= 0 ? 0 : (b.xMin + b.xMax) / 2);
-        curve.disabled = !g.value.trim();
+        curve.disabled = 'rows' in source || !source.g;
         if (curve.disabled)
             curve.value = 'f';
         overview.update(next,curve.value as Curve);
         error.hidden = true;
-        q('#graph-expression').textContent = csvRows ? `CSV data · ${csvRows.length} points` : `f(x) = ${f.value.trim()}${g.value.trim() ? ` · g(x) = ${g.value.trim()}` : ''}`;
+        q('#graph-expression').textContent = 'rows' in source ? `CSV data · ${source.rows.length} points` : `f(x) = ${source.f.trim()}${source.g ? ` · g(x) = ${source.g.trim()}` : ''}`;
         q('#graph-summary').textContent = next.notes.join(' ');
         update(+slider.value, 'point');
     }

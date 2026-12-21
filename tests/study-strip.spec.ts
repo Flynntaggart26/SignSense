@@ -36,6 +36,13 @@ for(const exit of ['#graph-mode-toggle','#workspace-lecture','#switch-start','#d
   await page.evaluate(()=>Reflect.get(window,'testHit')());
   await expect(page.locator('#study-strip #sound-alert')).toBeVisible();
   await expect(p).toBeFocused();await expect(p).toHaveAttribute('data-passage',id!);
+  if(exit==='#strip-stop'){
+    await page.setViewportSize({width:320,height:640});
+    await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+    await expect(page.locator('#strip-stop')).toBeInViewport({ratio:1,timeout:1500});
+    await expect(page.locator('#sound-alert-title')).toBeInViewport({ratio:1,timeout:1500});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
+  }
   if(exit==='#camera-start')await page.click('#assist-details summary');
   if(exit==='#voice-play')await page.click('#read-aloud');
   if(exit==='hidden')await page.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true});document.dispatchEvent(new Event('visibilitychange'))});
