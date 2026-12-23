@@ -1,4 +1,5 @@
 import {describePlot} from './overview';
+import {mountValueTable} from './valueTable';
 import type {Curve,Plot} from './types';
 
 const format=(n:number)=>Number(n.toFixed(3)).toFixed(3);
@@ -14,6 +15,7 @@ export function mountOverview(host:HTMLElement,stop:()=>void,jump:(x:number)=>vo
     </section>`;
   const toggle=host.querySelector('button')!;
   const body=host.querySelector('section')!;
+  const updateValues=mountValueTable(body);
   function expand(open:boolean){
     if(open)stop();
     body.hidden=!open;
@@ -24,7 +26,7 @@ export function mountOverview(host:HTMLElement,stop:()=>void,jump:(x:number)=>vo
   host.addEventListener('keydown',e=>{
     if(e.key==='Escape'&&!body.hidden){e.preventDefault();expand(false)}
   });
-  function update(plot:Plot,curve:Curve){
+  function update(plot:Plot,curve:Curve,hasG:boolean){
     const {runs,total,points}=describePlot(plot,curve);
     toggle.disabled=false;
     body.querySelector('#overview-count')!.textContent=curve+'(x) · '+(total?
@@ -41,6 +43,7 @@ export function mountOverview(host:HTMLElement,stop:()=>void,jump:(x:number)=>vo
       button.onclick=()=>jump(point.x);
       return button;
     }));
+    updateValues(plot,hasG);
   }
   return {update};
 }

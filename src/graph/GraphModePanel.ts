@@ -107,6 +107,7 @@ export function mountGraph(host: HTMLElement): {
         at: number;
     } | undefined, headWatch: ReturnType<typeof setInterval> | undefined;
     let audioEnabled = false;
+    let plottedG=false;
     let csvRows: XY[] | undefined;
     let plot: Plot | null = null;
     let previousX: number | undefined;
@@ -246,7 +247,8 @@ export function mountGraph(host: HTMLElement): {
         curve.disabled = 'rows' in source || !source.g;
         if (curve.disabled)
             curve.value = 'f';
-        overview.update(next,curve.value as Curve);
+        plottedG='g' in source && !!source.g;
+        overview.update(next,curve.value as Curve,plottedG);
         error.hidden = true;
         q('#graph-expression').textContent = 'rows' in source ? `CSV data · ${source.rows.length} points` : `f(x) = ${source.f.trim()}${source.g ? ` · g(x) = ${source.g.trim()}` : ''}`;
         q('#graph-summary').textContent = next.notes.join(' ');
@@ -287,7 +289,7 @@ export function mountGraph(host: HTMLElement): {
     q<HTMLButtonElement>('#graph-csv-clear').onclick = () => { csvRows = undefined; q<HTMLInputElement>('#graph-csv').value = ''; void load(); };
     q<HTMLButtonElement>('#graph-plot').onclick = () => { csvRows = undefined; q<HTMLInputElement>('#graph-csv').value = ''; q<HTMLButtonElement>('#graph-stop').click(); void load(); };
     curve.onchange=()=>{
-        if(plot)overview.update(plot,curve.value as Curve);
+        if(plot)overview.update(plot,curve.value as Curve,plottedG);
         move(+slider.value,'point');
     };
     slider.oninput = () => { q<HTMLButtonElement>('#graph-stop').click(); move(+slider.value, 'key'); };

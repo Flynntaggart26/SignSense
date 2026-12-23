@@ -1,0 +1,8 @@
+.value-table{min-width:0;max-width:100%;margin-top:12px}
+.value-table>summary{display:flex;align-items:center;min-height:44px;cursor:pointer;font-weight:650}
+.value-table table{width:100%;max-width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.value-table caption{caption-side:top;text-align:start;padding:6px 0;color:var(--muted,#b9c5d8);font-size:13px}
+.value-table th,.value-table td{padding:6px 8px;text-align:start;vertical-align:top;border-bottom:1px solid var(--line,#323e50);overflow-wrap:anywhere;word-break:break-word;white-space:normal}
+.value-table thead th{font-weight:700;color:var(--ink,#f2f5fa)}
+.value-table tbody th{font-weight:600}
+.value-table th:first-child{width:32%}
