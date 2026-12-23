@@ -1,0 +1,8 @@
+#app .transcript-search{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:1 0 100%;grid-column:1/-1;min-width:0;max-width:100%;padding:4px;box-sizing:border-box}
+#app .transcript-search label{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;max-width:100%;margin:0;font-weight:600}
+#app .transcript-search input{width:min(100%,16rem);max-width:100%;min-width:0}
+#app .transcript-search button{min-height:44px}
+#app .transcript-search #find-count{min-height:1.5em;color:var(--muted);font-variant-numeric:tabular-nums}
+#app .transcript-search :focus-visible{outline:3px solid #ffd36a;outline-offset:2px}
+#app #transcript li.find-match{outline:2px solid var(--mint);outline-offset:2px;border-radius:10px}
+#app #transcript .find-marker{display:inline-block;margin:2px 6px 2px 8px;padding:1px 7px;border-radius:6px;background:#1c3e3e;color:var(--mint);font-size:12px;font-weight:700}
