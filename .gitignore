@@ -6,4 +6,5 @@ data/
 *.csv
 playwright-report/
 test-results/
+artifacts/
 __pycache__/
