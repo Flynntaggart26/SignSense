@@ -11,12 +11,13 @@ export function mountAccess(root:HTMLElement):{shortcuts:()=>boolean} {
  const skip=document.createElement('a');skip.href='#study-workspace';skip.className='skip-link';skip.textContent='Skip to study workspace';root.prepend(skip);
  const workspace=root.querySelector<HTMLElement>('.workspace')!;workspace.id='study-workspace';workspace.tabIndex=-1;
  const open=document.createElement('button');open.type='button';open.textContent='Access';root.querySelector('.topbar')!.append(open);
- const dialog=document.createElement('dialog');dialog.setAttribute('aria-label','Access');dialog.innerHTML='<h2>Access</h2><label><input id="study-shortcuts" type="checkbox" checked> Study shortcuts</label><label><input id="study-contrast" type="checkbox"> High contrast</label><button type="button" id="access-reset">Restore defaults</button><form method="dialog"><button>Close</button></form>';
+ const dialog=document.createElement('dialog');dialog.setAttribute('aria-label','Access');dialog.innerHTML='<h2>Access</h2><label><input id="study-shortcuts" type="checkbox" checked> Study shortcuts</label><label><input id="study-contrast" type="checkbox"> High contrast</label><label>Display style <select id="display-style"><option value="standard">Standard</option><option value="calm">Calm</option></select></label><button type="button" id="access-reset">Restore defaults</button><form method="dialog"><button>Close</button></form>';
  root.append(dialog);
  const shortcuts=dialog.querySelector<HTMLInputElement>('#study-shortcuts')!,contrast=dialog.querySelector<HTMLInputElement>('#study-contrast')!;
  const syncShortcuts=()=>{root.dataset.studyShortcuts=String(shortcuts.checked)};syncShortcuts();shortcuts.onchange=syncShortcuts;
  contrast.onchange=()=>root.classList.toggle('high-contrast',contrast.checked);
- dialog.querySelector<HTMLButtonElement>('#access-reset')!.onclick=()=>{shortcuts.checked=true;syncShortcuts();contrast.checked=false;root.classList.remove('high-contrast');};
+ const display=dialog.querySelector<HTMLSelectElement>('#display-style')!;const syncDisplay=()=>{root.dataset.displayStyle=display.value};syncDisplay();display.onchange=syncDisplay;
+ dialog.querySelector<HTMLButtonElement>('#access-reset')!.onclick=()=>{shortcuts.checked=true;syncShortcuts();contrast.checked=false;root.classList.remove('high-contrast');display.value='standard';syncDisplay();};
  open.onclick=()=>dialog.showModal();dialog.addEventListener('close',()=>open.focus());
  const status=document.createElement('p');status.id='study-status';status.className='sr-only';status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.setAttribute('aria-atomic','true');root.append(status);
  return {shortcuts:()=>shortcuts.checked};

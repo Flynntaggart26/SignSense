@@ -100,6 +100,7 @@ if(controls){
 }
 import {mountDesk} from './desk';
 import {mountStudio} from './studio';
+import './display.css';
 mountDesk(app,dispatch,soundController);
 mountStudio(app);
 export {dispatch};
