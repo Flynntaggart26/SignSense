@@ -5,6 +5,7 @@ import {available} from './actions';
 import {mountCards,fromPassage} from './cards';
 import {mountLecture} from './lecture';
 import {mountSwitch} from './switch';
+import {getA11y} from './a11y/index';
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { PDFDocumentProxy, PDFDocumentLoadingTask, RenderTask, TextItem } from 'pdfjs-dist/types/src/display/api';
@@ -37,14 +38,19 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
     <p id="demo-state" class="demo-state" role="status" hidden>Demo is simulated; it never uses the camera.</p>
     <section id="reader" aria-label="PDF reader"><article class="paper"><p class="eyebrow">FIELD NOTES · 01</p><h2>Türkiye: a geography of connection</h2><p class="lede">A two page introduction to the places and landscapes that shape Türkiye.</p><div class="text-lines"><p tabindex="0">Türkiye connects southeastern Europe and western Asia across a varied landscape.</p><p tabindex="0">Its capital, Ankara, sits in the central Anatolian plateau.</p><p tabindex="0">Istanbul links the Bosporus and the two continents with a long history of trade.</p></div></article></section>
     <section id="cards" hidden><div class="flashcard"><span id="card-count">CARD 1 OF 3</span><h2 id="card-text">What is the capital of Türkiye?</h2><p>Use Flip to reveal the answer.</p></div></section>
-    <section id="lecture" hidden><div class="video-wrap"><video class="lesson" controls playsinline preload="metadata" poster="./demo/cover.svg"><source src="./demo/lesson.mp4" type="video/mp4"><track kind="captions" src="./demo/lesson.vtt" srclang="en" label="English" default></video></div><p class="caption">A short original introduction to Türkiye’s geography.</p><label class="upload upload-quiet">Open a video<input type="file" accept="video/*" id="video-file"></label><p id="play-error" role="status"></p></section>
+    <section id="lecture" hidden><div class="video-wrap"><video class="lesson" controls playsinline preload="auto" poster="./demo/cover.svg"><source src="./demo/lesson.mp4" type="video/mp4"><track kind="captions" src="./demo/lesson.vtt" srclang="en" label="English" default></video></div><p class="caption">A short original introduction to Türkiye’s geography.</p><label class="upload upload-quiet">Open a video<input type="file" accept="video/*" id="video-file"></label><p id="play-error" role="status"></p></section>
     <div class="actions" aria-label="Workspace actions"><button id="back" type="button"><span aria-hidden="true">←</span> Back <kbd aria-hidden="true">↑</kbd></button><button id="mark" type="button"><span aria-hidden="true">✳</span> Highlight passage <kbd aria-hidden="true">H</kbd></button><button id="flip" type="button" hidden>Flip <kbd aria-hidden="true">F</kbd></button><button id="next" type="button">Next <span aria-hidden="true">→</span> <kbd aria-hidden="true">↓</kbd></button></div>
    </section>
   </div>
  </main>`;
  let section='PDF',card=0,face=false,pdfUrl:string|undefined,videoUrl:string|undefined;
  const q=<T extends HTMLElement>(s:string)=>root.querySelector<T>(s)!;
- const setTab=(tab:string)=>{if(section==='Lecture'&&tab!=='Lecture')lecture.leave();section=tab;root.dataset.tab=tab;delete root.dataset.switchMenu;root.querySelectorAll('.tab').forEach(b=>{const active=(b as HTMLElement).dataset.tab===tab;b.classList.toggle('active',active);b.setAttribute('aria-current',active?'page':'false');});q('#reader').hidden=tab!=='PDF';q('#cards').hidden=tab!=='Cards';q('#lecture').hidden=tab!=='Lecture';q('#mode').textContent=tab==='PDF'?'Türkiye, in layers':tab==='Cards'?'Flashcards':'Lecture';q('#hint').textContent=tab==='PDF'?'Select a passage to focus it':tab==='Cards'?'Three geography questions':videoUrl?'Local video':'A short captioned lesson';q<HTMLButtonElement>('.actions #back').hidden=tab==='Lecture';q<HTMLButtonElement>('.actions #next').hidden=tab==='Lecture';q<HTMLButtonElement>('#mark').hidden=tab!=='PDF';q<HTMLButtonElement>('.actions #flip').hidden=tab==='PDF';q<HTMLButtonElement>('.actions #flip').innerHTML=tab==='Lecture'?'Play / pause <kbd>F</kbd>':'Flip <kbd>F</kbd>';};
+ const setTab=(tab:string)=>{if(section==='Lecture'&&tab!=='Lecture')lecture.leave();section=tab;root.dataset.tab=tab;delete root.dataset.switchMenu;root.querySelectorAll('.tab').forEach(b=>{const active=(b as HTMLElement).dataset.tab===tab;b.classList.toggle('active',active);b.setAttribute('aria-current',active?'page':'false');});q('#reader').hidden=tab!=='PDF';q('#cards').hidden=tab!=='Cards';q('#lecture').hidden=tab!=='Lecture';q('#mode').textContent=tab==='PDF'?'Türkiye, in layers':tab==='Cards'?'Flashcards':'Lecture';q('#hint').textContent=tab==='PDF'?'Select a passage to focus it':tab==='Cards'?'Flip a card to check your answer.':!video.poster?'Local video':'A short captioned lesson';q<HTMLButtonElement>('.actions #back').hidden=tab==='Lecture';q<HTMLButtonElement>('.actions #next').hidden=tab==='Lecture';q<HTMLButtonElement>('#mark').hidden=tab!=='PDF';q<HTMLButtonElement>('.actions #flip').hidden=tab==='PDF';
+   // The footer is shared. An empty card deck must not disable lecture playback or PDF navigation.
+   for(const button of root.querySelectorAll<HTMLButtonElement>('.actions #flip,.actions #next,.actions #back')){
+     button.disabled=tab==='Cards'&&deck.isEmpty();
+   }
+   q<HTMLButtonElement>('.actions #flip').innerHTML=tab==='Lecture'?'Play / pause <kbd>F</kbd>':'Flip <kbd>F</kbd>';};
  root.querySelectorAll<HTMLElement>('.tab').forEach(b=>{const tab=b.dataset.tab!;b.id=`workspace-${tab.toLowerCase()}`;b.dataset.action=`workspace-${tab.toLowerCase()}`;b.addEventListener('click',()=>setTab(tab));});
 
  const host = q('#reader');
@@ -103,6 +109,7 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
      }, {root: host, rootMargin:'800px 0px'});
    }
    try {
+   let pageTexts:{page:number;text:string[]}[]=[];
    for (let n = 1; n <= doc.numPages; n++) {
      const page = await doc.getPage(n);
      if (!valid()) return false;
@@ -148,6 +155,7 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
        row.push(item.str);
        grouped.set(y, row);
      }
+     pageTexts.push({page:n,text:[...grouped.values()].flat()});
      if (!grouped.size) {
        const label = document.createElement('p');
        label.textContent = 'Image-only page';
@@ -180,6 +188,11 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
        target.append(layer);
      }
    }
+   const a11y=getA11y();
+   const transcript=a11y?.pdf;
+   transcript?.setPages(pageTexts);
+   // Otomatik okuma varsayılan olarak kapalıdır; yalnızca kullanıcı açtıysa ilk sayfa okunur.
+   if(pageTexts.length&&transcript&&a11y?.autoRead.enabled()){transcript.readCurrent();}
    return {observer,renders};
    } catch(error) {observer?.disconnect();for(const render of renders.values())render.cancel();throw error;}
    finally {if(!valid())observer?.disconnect();}
@@ -231,7 +244,7 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
  if(!options.preview)document.addEventListener('keydown',e=>{
   const enabled=access.shortcuts()&&root.dataset.collecting!=='true'&&!q('#demo-start').hidden;
   if(e.key==='m'&&shortcutEligible(e,enabled)){e.preventDefault();root.dispatchEvent(new CustomEvent('graph-toggle'));return;}
-  if(root.dataset.mode==='GRAPH_MODE'||root.dataset.desk==='sound')return;
+  if(root.dataset.mode==='GRAPH_MODE')return;
   const command=shortcut(e,enabled);
   if(!command)return;
   if(command==='demo'){const button=q<HTMLButtonElement>('#demo-start');if(!button.disabled&&button.getClientRects().length){e.preventDefault();button.click();}return;}
@@ -257,6 +270,7 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
  host.addEventListener('passagechange',()=>q('#mark').setAttribute('aria-pressed',String(marks.list().some(p=>p.id===reader.current()?.id))));
  q('#saved-passages').onclick=()=>{renderMarks();q('#saved-panel').hidden=false;q('#saved-heading').focus();};q('#close-saved').onclick=closeSaved;
  q('#undo-highlight').onclick=()=>{marks.undo();renderMarks();};
+ // pdf-transcript-open handler removed - button not in DOM
  const paste=q<HTMLDialogElement>('#paste-dialog'),confirmation=q<HTMLDialogElement>('#replace-dialog');
  let pending:File|string|undefined;
  function requestReplacement(file:File|string){if(marks.list().length||deck.hasMine()){pending=file;q('#replace-dialog p').textContent='Replace this document? Saved passages and your cards from this source will be cleared after a successful replacement.';confirmation.showModal();}else void reader.replace(file);}
@@ -283,6 +297,11 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
    if (section === 'Lecture') q('#hint').textContent = 'Local video';
  };
  q<HTMLInputElement>('#pdf-file').onchange=e=>{const input=e.target as HTMLInputElement,f=input.files?.[0];input.value='';if(f)requestReplacement(f);};
+ const dropZone=q('.workspace');
+ const hasFiles=(e:DragEvent)=>Array.from(e.dataTransfer?.types??[]).includes('Files');
+ dropZone.addEventListener('dragover',e=>{if(!hasFiles(e))return;e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect='copy';dropZone.dataset.dropping='true';});
+ dropZone.addEventListener('dragleave',e=>{if(e.target===dropZone||!dropZone.contains(e.relatedTarget as Node|null))delete dropZone.dataset.dropping;});
+ dropZone.addEventListener('drop',e=>{if(!hasFiles(e))return;e.preventDefault();delete dropZone.dataset.dropping;const f=e.dataTransfer?.files?.[0];if(!f)return;if(f.type==='application/pdf'||/\.pdf$/i.test(f.name))requestReplacement(f);else q('#replacement-status').textContent='Drop a PDF file to open it.';});
  window.addEventListener('pagehide',event=>{releasePdf();if(event.persisted){video.pause();return;}if(pdfUrl)URL.revokeObjectURL(pdfUrl);if(videoUrl)URL.revokeObjectURL(videoUrl);},options.signal?{signal:options.signal}:undefined);
  window.addEventListener('pageshow',event=>{if(event.persisted)void openPdf(pdfUrl??'./demo/notes.pdf');},options.signal?{signal:options.signal}:undefined);
  resets.set(root,async()=>{setTab('PDF');deck.reset();q('#reader').scrollTop=0;if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=undefined;q<HTMLInputElement>('#pdf-file').value='';const pdfReady=openPdf('./demo/notes.pdf');video.pause();video.poster=originalPoster;video.append(track);caption.textContent=originalCaption;if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl=undefined;q<HTMLInputElement>('#video-file').value='';video.src='./demo/lesson.mp4';video.load();video.currentTime=0;return await pdfReady;});

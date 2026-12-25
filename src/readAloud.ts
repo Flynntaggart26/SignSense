@@ -36,6 +36,11 @@ export function mountReadAloud(app: HTMLElement) {
     const previous=local[voices.selectedIndex];
     local=(synth?.getVoices()??[]).filter(v=>v.localService===true);
     voices.replaceChildren(...local.map((v,i)=>new Option(v.name.replace(/ - .+$/,'')+' · '+v.lang,String(i))));
+    if(!previous){
+      const neural=local.findIndex(v=>/natural|neural/i.test(v.name));
+      const zira=local.findIndex(v=>/zira/i.test(v.name));
+      if(neural>=0||zira>=0)voices.selectedIndex=neural>=0?neural:zira;
+    }
     if(previous){
       const found=local.findIndex(v=>v.voiceURI===previous.voiceURI && v.lang===previous.lang && v.name===previous.name);
       if(found>=0)voices.selectedIndex=found;

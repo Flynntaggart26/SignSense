@@ -5,8 +5,8 @@
 #app[data-display-style="calm"]:not(.high-contrast) :is(.workspace,.sidebar-section,.plot-area,.plot-options,.lecture-tools) { background:var(--calm-surface); box-shadow:none; }
 #app[data-display-style="calm"]:not(.high-contrast) :is(.workspace,.sidebar-section,.plot-area,.plot-options,.lecture-tools) :is(p,span,label,h1,h2,h3) { color:var(--calm-text); }
 #app[data-display-style="calm"]:not(.high-contrast) :is(.workspace,.sidebar-section,.plot-area,.plot-options,.lecture-tools) :is(.secondary,.muted,.eyebrow) { color:var(--calm-secondary); }
-#app[data-display-style="calm"]:not(.high-contrast) :is(.actions #next,#graph-play,#sound-start):not(:disabled) { background:#76e4cf!important; color:#10202b!important; border-color:#76e4cf!important; }
-#app[data-display-style="calm"]:not(.high-contrast) :is(.workspace,.sidebar-section,.plot-area,.plot-options,.lecture-tools) button:not(:disabled):not(#next):not(#graph-play):not(#sound-start):not(.tab):not(.switch-candidate):not(:is(.sound-alert *)) { background:transparent; border:1px solid var(--calm-boundary); }
+#app[data-display-style="calm"]:not(.high-contrast) :is(.actions #next,#graph-play):not(:disabled) { background:#76e4cf!important; color:#10202b!important; border-color:#76e4cf!important; }
+#app[data-display-style="calm"]:not(.high-contrast) :is(.workspace,.sidebar-section,.plot-area,.plot-options,.lecture-tools) button:not(:disabled):not(#next):not(#graph-play):not(.tab):not(.switch-candidate) { background:transparent; border:1px solid var(--calm-boundary); }
 #app[data-display-style="calm"]:not(.high-contrast) :is([aria-pressed="true"],[aria-current="page"]) { box-shadow:inset 0 0 0 3px currentColor; }
 :where(#app,dialog) :where(button,summary,a,input,select):focus-visible { outline:3px solid white!important; outline-offset:2px!important; box-shadow:0 0 0 5px #101820!important; }
 dialog[open] { box-sizing:border-box; width:calc(100vw - 24px); max-width:calc(100vw - 24px); max-height:calc(100vh - 24px); overflow:auto; }

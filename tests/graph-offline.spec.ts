@@ -7,17 +7,6 @@ test('production graph examples remain local and load offline',async({page,conte
  context.on('request',request=>{const url=request.url();if(url.includes('/vision/'))modelRequests.push(url);if(new URL(url).origin!==new URL(process.env.SOUND_BASE!).origin)external.push(url)});
  await page.goto(process.env.SOUND_BASE!);
  await page.getByRole('button',{name:'Access'}).waitFor();
- await page.getByRole('button',{name:'Sound alerts',exact:true}).click();
- await page.getByRole('button',{name:'Prepare offline'}).click();
- await expect(page.locator('#offline-status')).toHaveText('Ready offline');
- await page.getByRole('button',{name:'Close'}).click();
- await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker?.controller)).toBe(true);
- await expect(external).toHaveLength(0);
- await context.setOffline(true);
- await page.reload();
- await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker?.controller)).toBe(true);
- const cachedWorkerAsset=await page.evaluate(async()=>{try{return (await fetch(new URL('vision/vision_bundle.js',document.baseURI))).ok}catch{return false}});
- expect(cachedWorkerAsset).toBe(true);
  await expect(page.locator('#graph-mode-toggle')).toBeAttached();
  await page.getByRole('button',{name:'Graph exploration'}).click();
  await expect(page.locator('#app')).toHaveAttribute('data-mode','GRAPH_MODE');

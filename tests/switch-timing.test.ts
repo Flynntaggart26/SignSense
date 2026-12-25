@@ -34,3 +34,16 @@ test('R1–R4 first scan, hold, release and lost focus',()=>{
   expect(seen).toHaveLength(count)
   scan.stop()
 })
+
+test('a choice that opens a new menu restarts scanning at its first option',()=>{
+  vi.useFakeTimers()
+  const run=vi.fn(), seen:string[]=[]
+  const list=(...ids:string[])=>ids.map(id=>({id,label:id,element:document.createElement('button'),run}))
+  const scan=cycle(list('a','b','c','d'),2000,a=>seen.push(a.id))
+  vi.advanceTimersByTime(6000)
+  expect(seen.at(-1)).toBe('d')
+  scan.press()
+  scan.release(list('x','y'))
+  expect(seen.at(-1)).toBe('x')
+  scan.stop()
+})

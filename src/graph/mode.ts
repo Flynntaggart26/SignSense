@@ -18,10 +18,7 @@ export function installMode(root:HTMLElement):{get:()=>Mode,set:(mode:Mode)=>voi
  const set=(mode:Mode)=>{
   if(mode===get())return;
   const preview = root.querySelector<HTMLButtonElement>('#tour-stop, #demo-stop');
-  const teaching = root.querySelector<HTMLElement>('#sound-teach');
-  if(root.dataset.collecting==='true'||(preview&&!preview.hidden)||(teaching&&!teaching.hidden)||root.querySelector('dialog[open]'))return;
-  const soundState=root.querySelector<HTMLElement>('#sound-state')?.textContent?.trim();
-  if(mode==='GRAPH_MODE'&&['Listening','Loading sound model','Waiting for first sound result'].includes(soundState??'')){modeStatus.textContent='Stop sound listening before opening graph exploration.';return}
+  if(root.dataset.collecting==='true'||(preview&&!preview.hidden)||root.querySelector('dialog[open]'))return;
   modeStatus.textContent='';
   if(mode==='GRAPH_MODE'){
    returnFocus=priorFocus();

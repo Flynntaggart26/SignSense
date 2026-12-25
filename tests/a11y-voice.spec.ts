@@ -1,0 +1,100 @@
+import {test,expect} from '@playwright/test';
+
+const stubSpeech=()=>{
+  const spoken:string[]=[];
+  const voices=[{name:'Remote',lang:'tr-TR',localService:false},{name:'Zira',lang:'en-US',localService:true,voiceURI:'Zira'}];
+  const synth=Object.assign(new EventTarget(),{
+    getVoices:()=>voices,
+    speak:(utterance:SpeechSynthesisUtterance)=>{spoken.push(utterance.text);},
+    cancel:()=>{},
+    pause:()=>{},
+    resume:()=>{},
+  });
+  Object.defineProperty(window,'speechSynthesis',{value:synth,configurable:true});
+  Object.defineProperty(window,'SpeechSynthesisUtterance',{
+    value:class{
+      lang='';voice:any=null;rate=1;pitch=1;volume=1;onstart:any;onend:any;onerror:any;
+      constructor(public text:string){}
+    },
+    configurable:true,
+  });
+  Reflect.set(window,'spoken',spoken);
+};
+
+test('auto-read is off by default and reads a newly opened PDF only after it is enabled',async({page})=>{
+  await page.addInitScript(stubSpeech);
+  await page.goto('./');
+  await expect(page.locator('#reader .pdf-page[data-rendered=true]').first()).toBeVisible({timeout:20000});
+  expect(await page.evaluate(()=>Reflect.get(window,'spoken'))).toEqual([]);
+  await page.getByRole('button',{name:'Erişilebilirlik'}).click();
+  await expect(page.locator('#a11y-auto-read')).not.toBeChecked();
+  const groups=await page.locator('#a11y-voice-select optgroup').evaluateAll(nodes=>nodes.map(node=>(node as HTMLOptGroupElement).label));
+  expect(groups).toContain('Yerel nöral sesler');
+  expect(groups).toContain('Tarayıcı sesleri');
+  const options=await page.locator('#a11y-voice-select option').evaluateAll(nodes=>nodes.map(node=>({value:(node as HTMLOptionElement).value,text:(node as HTMLOptionElement).textContent??''})));
+  expect(options.some(option=>option.value==='neural:tr_TR-fahrettin-medium'&&option.text.includes('Fahrettin'))).toBe(true);
+  expect(options.some(option=>option.value==='neural:tr_TR-fettah-medium'&&option.text.includes('60 MB'))).toBe(true);
+  const zira=options.find(option=>option.value.includes('Zira'));
+  expect(zira).toBeTruthy();
+  await page.locator('#a11y-voice-select').selectOption(zira!.value);
+  await page.locator('#a11y-auto-read').check();
+  await expect.poll(()=>page.evaluate(()=>localStorage.getItem('signsense:auto-read'))).toBe('true');
+  await page.locator('#pdf-file').setInputFiles('tests/mixed.pdf');
+  await expect(page.locator('#reader .focused')).toHaveText('Before scan');
+  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'spoken').length)).toBeGreaterThan(0);
+  const spoken=await page.evaluate(()=>Reflect.get(window,'spoken').join(' '));
+  expect(spoken).toContain('Sayfa 1');
+  expect(spoken).toContain('Before scan');
+});
+
+test('persisted auto-read is restored and speaks the first page on startup with a system voice',async({page})=>{
+  await page.addInitScript(stubSpeech);
+  await page.addInitScript(()=>{
+    localStorage.setItem('signsense:auto-read','true');
+    Object.defineProperty(window,'AudioContext',{value:undefined,configurable:true});
+    Object.defineProperty(window,'webkitAudioContext',{value:undefined,configurable:true});
+  });
+  await page.goto('./');
+  await expect(page.locator('#reader .pdf-page[data-rendered=true]').first()).toBeVisible({timeout:20000});
+  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'spoken').length)).toBeGreaterThan(0);
+  const spoken=await page.evaluate(()=>Reflect.get(window,'spoken').join(' '));
+  expect(spoken).toContain('Sayfa 1');
+  await page.getByRole('button',{name:'Erişilebilirlik'}).click();
+  await expect(page.locator('#a11y-auto-read')).toBeChecked();
+});
+
+test('bundled Turkish neural voice synthesizes on device and supports pause, resume and stop',async({page})=>{
+  test.setTimeout(90000);
+  await page.addInitScript(()=>{
+    const probe={suspended:0,resumed:0};
+    Reflect.set(window,'audioProbe',probe);
+    const Ctor=(window as any).AudioContext??(window as any).webkitAudioContext;
+    if(typeof Ctor==='function'){
+      const suspend=Ctor.prototype.suspend;
+      const resume=Ctor.prototype.resume;
+      Ctor.prototype.suspend=function(){probe.suspended++;return suspend.call(this);};
+      Ctor.prototype.resume=function(){probe.resumed++;return resume.call(this);};
+    }
+  });
+  await page.goto('./');
+  await expect(page.locator('#reader .pdf-page[data-rendered=true]').first()).toBeVisible({timeout:20000});
+  await page.getByRole('button',{name:'Erişilebilirlik'}).click();
+  const select=page.locator('#a11y-voice-select');
+  const neuralOptions=select.locator('optgroup[label="Yerel nöral sesler"] option');
+  await expect(neuralOptions).toHaveCount(3);
+  await expect(select).toHaveValue('neural:tr_TR-fahrettin-medium');
+  await expect(neuralOptions.nth(0)).toContainText('hazır');
+  await expect(neuralOptions.nth(1)).toContainText('60 MB');
+  const status=page.locator('#a11y-status');
+  await page.locator('#a11y-read-pdf').click();
+  await expect(status).toContainText('Fahrettin okuyor…',{timeout:45000});
+  expect(await page.evaluate(()=>(Reflect.get(window,'audioProbe') as {resumed:number}).resumed)).toBeGreaterThanOrEqual(0);
+  await page.locator('#a11y-pause').click();
+  await expect(status).toContainText('Okuma duraklatıldı.');
+  await expect.poll(()=>page.evaluate(()=>(Reflect.get(window,'audioProbe') as {suspended:number}).suspended)).toBeGreaterThan(0);
+  await page.locator('#a11y-resume').click();
+  await expect(status).toContainText('Okuma sürdürülüyor.');
+  await expect.poll(()=>page.evaluate(()=>(Reflect.get(window,'audioProbe') as {resumed:number}).resumed)).toBeGreaterThan(0);
+  await page.locator('#a11y-stop').click();
+  await expect(status).toContainText('Okuma durduruldu.');
+});

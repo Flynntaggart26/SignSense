@@ -2,7 +2,7 @@ import {describe,it,expect,vi} from 'vitest';
 import {createEngine,tone} from '../src/graph/sonificationEngine';
 import {cueGate} from '../src/graph/cues';
 import {createPlayback,sweepX} from '../src/graph/playback';
-import {vibrate,vibrateGraph,stopHaptics} from '../src/sound/haptics';
+import {vibrateGraph,stopHaptics} from '../src/graph/haptics';
 
 describe('graph audio',()=>{
  it('maps pitch, pan, silence and fast crossings',()=>{
@@ -26,10 +26,10 @@ describe('graph audio',()=>{
   const p=createPlayback(step),b={xMin:-2,xMax:2,yMin:-1,yMax:1};p.play(b);expect(p.active()).toBe(true);cb?.(1750);expect(step).toHaveBeenLastCalledWith(0,false);cb?.(3500);expect(step).toHaveBeenLastCalledWith(2,true);expect(p.active()).toBe(false);p.play(b);p.stop();expect(cancelled).toBe(7);expect(p.active()).toBe(false);
   vi.unstubAllGlobals();
  });
- it('keeps graph vibration behind an active environment alert',()=>{
+ it('only vibrates for graph cues when the opt-in is enabled',()=>{
   const calls:unknown[]=[];vi.stubGlobal('navigator',{vibrate:(pattern:unknown)=>{calls.push(pattern);return true}});vi.spyOn(Date,'now').mockReturnValue(100);
-  expect(vibrate('bell',true)).toBe(true);const alertCount=calls.length;expect(vibrateGraph(40,true)).toBe(false);expect(calls).toHaveLength(alertCount);
-  vi.spyOn(Date,'now').mockReturnValue(10000);expect(vibrateGraph(40,true)).toBe(true);expect(calls.at(-1)).toBe(40);stopHaptics();vi.unstubAllGlobals();
+  expect(vibrateGraph(40,false)).toBe(false);expect(calls).toHaveLength(0);
+  expect(vibrateGraph(40,true)).toBe(true);expect(calls.at(-1)).toBe(40);stopHaptics();expect(calls.at(-1)).toBe(0);vi.unstubAllGlobals();
  });
  it('keeps stopped audio silent and schedules an intersection as one 140 ms chord',async()=>{
   class Param {
@@ -69,4 +69,12 @@ describe('graph audio',()=>{
   expect(chord.map(osc=>osc.frequency.value)).toEqual([440,550,660]);
   engine.mute(true);expect(cueGain.gain.value).toBe(0);await engine.dispose();vi.unstubAllGlobals();
  });
+});
+
+it('keeps both vertex and root cues on a skipped playback frame',()=>{
+ const gate=cueGate();
+ const points=[{kind:'root' as const,curve:'f' as const,x:0,y:0},{kind:'min' as const,curve:'f' as const,x:0,y:0}];
+ gate(points,-1,4,true);
+ expect(gate(points,.25,4,true)).toEqual(points);
+ expect(gate(points,.3,4,true)).toEqual([]);
 });

@@ -80,6 +80,8 @@ test('hiding the page stops manual graph audio even when Stop is disabled',async
 test('natural playback completion silences the final sustained note',async({page})=>{
  test.setTimeout(45000);
  await page.addInitScript(()=>{
+  // Isolate the tone engine. A spoken summary has its own Stop lifecycle in prism-voice.spec.ts.
+  Object.defineProperty(window,'speechSynthesis',{value:undefined});
   class Parameter {value=0;cancelScheduledValues(_at:number){}setValueAtTime(value:number,_at:number){this.value=value}linearRampToValueAtTime(value:number,_at:number){this.value=value}setTargetAtTime(value:number,_at:number,_constant:number){this.value=value}}
   class Gain {gain=new Parameter();connect(target:unknown){return target}disconnect(){}}
   class Oscillator {frequency=new Parameter();type:OscillatorType='sine';onended:(()=>void)|null=null;connect(target:unknown){return target}start(){}stop(){}disconnect(){}}

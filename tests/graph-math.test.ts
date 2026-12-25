@@ -1,9 +1,16 @@
+import { equationBody } from '../src/graph/voiceMath';
 import {describe,it,expect} from 'vitest';
 import {analyze,sample} from '../src/graph/mathAnalyzer';
 import type {Bounds} from '../src/graph/types';
+import {compileCurve} from '../src/graph/expressions';
 
 const b:Bounds={xMin:-4,xMax:4,yMin:-6,yMax:12};
 describe('graph math analysis',()=>{
+ it('accepts familiar labeled and implicit-multiplication equations',()=>{
+  expect(compileCurve(equationBody('y = 2x'))(3)).toBe(6);
+  expect(compileCurve(equationBody('f(x) = x²'))(3)).toBe(9);
+  expect(compileCurve(equationBody('g(x)=2x+1'))(3)).toBe(7);
+ });
  it('finds a CSV root in the last or only sampled segment',()=>{
   expect(analyze({rows:[{x:0,y:1},{x:1,y:-1}]},b).points).toContainEqual({x:.5,y:0,kind:'root',curve:'f'});
   expect(analyze({rows:[{x:0,y:1},{x:1,y:1},{x:2,y:-1}]},b).points).toContainEqual({x:1.5,y:0,kind:'root',curve:'f'});

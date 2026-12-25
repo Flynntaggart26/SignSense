@@ -8,14 +8,10 @@ test('top navigation isolates the modes and preserves the current study material
  await modes.getByText('Graph exploration').click();
  await expect(page.locator('#graph-value')).toContainText('f(x)',{timeout:15000});
  await expect(page.locator('.sidebar')).toBeHidden();
- await modes.getByText('Sound alerts').click();
- await expect(page.locator('#graph-panel')).toBeHidden();
- await expect(page.locator('.sound-panel')).toBeVisible();
- await page.locator('#sound-try').click();
- await expect(page.locator('#sound-alert')).toContainText('doorbell');
+ await expect(modes.getByText('Sound alerts')).toHaveCount(0);
  await modes.getByText('Study desk').click();
+ await expect(page.locator('#graph-panel')).toBeHidden();
  await expect(page.locator('#cards')).toBeVisible();
- await expect(page.locator('.sound-panel')).toBeHidden();
  await expect(modes.getByText('Study desk')).toHaveAttribute('aria-pressed','true');
 });
 
@@ -33,22 +29,35 @@ test('motion controls can be reopened and release the camera on mode change',asy
  await page.getByLabel('Navigation method').selectOption('gaze');
  await page.locator('#motion-start').click();
  await expect(page.locator('#motion-body [role=status]')).toContainText('both eyes',{timeout:20000});
- await page.locator('#sound-open').click();
+ await page.locator('#graph-mode-toggle').click();
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'deskTrack')?.readyState)).toBe('ended');
  await page.getByRole('button',{name:'Study desk',exact:true}).click();
  await summary.click();
  await expect(page.locator('#motion-start')).toHaveText('Start');
 });
 
-test('motion and sound controls fit narrow screens and have accessible labels',async({page})=>{
+test('motion controls and accessibility panel fit narrow screens and have accessible labels',async({page})=>{
  await page.setViewportSize({width:320,height:800});
  await page.goto('./');
- for(const sel of ['#motion summary','#assist-details summary','#sound-open','#sound-try','#teach-open']){
+ for(const sel of ['#motion summary','#assist-details summary']){
    await page.locator(sel).click();
    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
    const audit=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze();
    expect(audit.violations.map(v=>[v.id,v.nodes.map(n=>n.target)])).toEqual([]);
  }
+ const panel=page.locator('.a11y-panel');
+ await page.locator('.access-open').click();
+ await expect(panel).toBeVisible();
+ await expect(panel.getByRole('button',{name:'PDF sayfasını oku'})).toBeVisible();
+ await expect(panel.locator('button')).toHaveCount(5);
+ for(const button of await panel.locator('button').all()){
+   const box=await button.boundingBox();
+   expect(box?.height).toBeGreaterThanOrEqual(44);
+   expect(box?.width).toBeGreaterThanOrEqual(44);
+ }
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+ const audit=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze();
+ expect(audit.violations.map(v=>[v.id,v.nodes.map(n=>n.target)])).toEqual([]);
 });
 
 test('a calibrated tilt turns the PDF page and gaze can turn it back',async({page})=>{

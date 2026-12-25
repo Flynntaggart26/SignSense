@@ -1,1 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><rect width="100%" height="100%" fill="#173f35"/><circle cx="730" cy="260" r="180" fill="#d5a95a"/><path d="M0 420 Q250 300 490 430 T960 390 V540 H0" fill="#286859"/><text x="70" y="180" fill="white" font-family="sans-serif" font-size="52">Türkiye</text><text x="70" y="235" fill="#d4e5dc" font-family="sans-serif" font-size="24">A geography of connection</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540">
+ <defs>
+  <linearGradient id="sky" x2="0.95" y2=".45">
+   <stop stop-color="#102440"/><stop offset=".52" stop-color="#285165"/><stop offset="1" stop-color="#ec9c77"/>
+  </linearGradient>
+  <g id="balloon">
+   <path fill="#ffb378" d="M-8 47C-25 26-44 5-44-17a44 40 0 0 1 88 0C44 5 25 26 8 47Z"/>
+   <path fill="#be574c" d="M0-57C-36-51-33 6-5 47H5C33 6 36-51 0-57"/>
+   <path fill="#ffd794" d="M0-57Q-14-36 0 47Q14-36 0-57"/>
+   <path fill="#302743" d="M-6 52H6L4 62H-4Z"/>
+  </g>
+ </defs>
+ <path fill="url(#sky)" d="M0 0H960V540H0Z"/>
+ <circle cx="776" cy="250" r="145" fill="#ffe2a1"/>
+ <path fill="#a26c68" d="M275 377L510 258 603 292 662 264 756 304 871 234 960 251V540H0Z"/>
+ <path fill="#62516a" d="M0 300Q186 372 334 323T655 348L829 285 960 311V540H0Z"/>
+ <path fill="#28475a" d="M0 338Q200 303 409 380T756 375L960 310V540H0Z"/>
+ <path fill="#132c40" d="M0 373Q196 344 414 421T960 348V540H0Z"/>
+ <path fill="#0b1c30" d="M0 410Q301 489 535 457T960 404V540H0Z"/>
+ <use href="#balloon" transform="translate(657 135) scale(1.24)"/>
+ <use href="#balloon" transform="translate(859 184) scale(.54)"/>
+ <use href="#balloon" transform="translate(537 211) scale(.32)"/>
+ <g font-family="Segoe UI, sans-serif" fill="white">
+  <text x="67" y="126" font-size="16" letter-spacing="4" font-weight="700" fill="#8ff3db">FIELD NOTES  /  01</text>
+  <text x="62" y="225" font-size="88" font-weight="700" letter-spacing="-3">Türkiye</text>
+  <text x="68" y="270" font-size="26">A geography of connection</text>
+ </g>
+</svg>

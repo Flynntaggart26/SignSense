@@ -1,13 +1,7 @@
 import {mountReadAloud} from './readAloud';
 import './studio.css';
+import './workspaces.css';
 
-const symbols=[
- 'M6 10a6 6 0 0 1 12 0v4l2 3H4l2-3zM10 20q2 2 4 0M12 2v2',
- 'M5 21V3h12v18M3 21h17M13 12h1M20 7l2-2M20 11h3',
- 'M7 3H4q-2 1 0 7 3 8 11 11 6 2 6-1v-4l-6-2-2 2q-4-2-5-6l2-2zM14 4q5 1 6 6M14 8l2 2',
- 'M3 18h18v3H3zM6 18v-6a6 6 0 0 1 12 0v6M12 1v2M3 4l2 2M19 6l2-2',
- 'M3 10v4M7 6v12M12 3v18M17 7v10M21 10v4'
-];
 export function mountStudio(app:HTMLElement){
   mountReadAloud(app);
   const q=<T extends HTMLElement=HTMLElement>(selector:string)=>app.querySelector<T>(selector)!;
@@ -41,16 +35,4 @@ export function mountStudio(app:HTMLElement){
     for(const button of presets.children)button.setAttribute('aria-pressed','false');
   });
   q('.graph-form').before(presets);
-  const teach=q('#teach-open');
-  teach.insertAdjacentHTML('afterbegin','<span aria-hidden="true">＋</span>');
-  q('.sound-categories').append(teach);
-  app.querySelectorAll<HTMLElement>('.sound-categories label').forEach((label,i)=>{
-    const input=label.querySelector('input')!;
-    const [title,detail]=label.textContent!.trim().split(' · ');
-    const copy=document.createElement('span');copy.textContent=title;
-    const subtitle=document.createElement('small');subtitle.textContent=detail??'';copy.append(subtitle);
-    const art=document.createElement('span');art.className='category-symbol';
-    art.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" class="desk-icon"><path d="'+symbols[i]+'"/></svg>';
-    label.replaceChildren(art,copy,input);
-  });
 }

@@ -17,7 +17,8 @@ test('local read aloud filters cloud voices and stops when switching modes',asyn
  await page.locator('#voice-play').click();
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'spoken'))).toBeTruthy();
  await page.locator('#voice-pause').click();await expect(page.locator('#voice-pause')).toHaveText('Resume');
- await page.locator('#sound-open').click();
+ await page.locator('#graph-mode-toggle').click();
+ await expect(page.locator('#graph-panel')).toBeVisible();
  expect(await page.evaluate(()=>Reflect.get(window,'spoken'))).toBe('');
 });
 test('reader uses sharp paper and the dashboard has distinct tools',async({page})=>{
@@ -28,8 +29,7 @@ test('reader uses sharp paper and the dashboard has distinct tools',async({page}
  await expect(page.locator('.sidebar .material-progress')).toBeVisible();
  await page.locator('#graph-mode-toggle').click();
  await expect(page.locator('.plot-presets button')).toHaveCount(4);
- await page.locator('#sound-open').click();
- await expect(page.locator('.sound-categories svg')).toHaveCount(5);
+ await expect(page.locator('#graph-panel')).toBeVisible();
 });
 
 test('voice refresh keeps the selected voice and narration advances the marked passage',async({page})=>{

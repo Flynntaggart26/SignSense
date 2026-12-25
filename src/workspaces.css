@@ -1,3 +1,40 @@
+/* Shared surfaces and navigation */
+:root{--paper:#0d1119;--surface:#191f2b;--soft:#242d3c;--line:#323e50;--muted:#b9c5d8}
+body{background:radial-gradient(ellipse at 15% 0%,#152b30 0,transparent 42rem),var(--paper)}
+#app .topbar{background:transparent}
+#app .desk-nav{align-self:center;padding:5px;border-radius:18px;background:#101620;border:1px solid var(--line)}
+#app .desk-nav button[aria-pressed=true],#app .sidebar .tab.active{background:var(--mint);color:#082822;border-color:transparent}
+#app .sidebar .tab.active svg{color:inherit}
+#app .workspace-top{background:linear-gradient(115deg,#223342,transparent 78%)}
+#app .workspace-top,#app .sidebar-section,#app #graph-panel .plot-area{box-shadow:0 10px 28px #04081124}
+#app .reader-controls{background:#111824}
+#app .workspace-title #hint,#app #graph-summary,#app #graph-head-status,#app #card-hint,#app .caption{
+ font:400 14px/1.5 "Segoe UI",sans-serif;color:var(--muted)
+}
+#app .sidebar .material-stamp{border-radius:12px}
+#app :is(button,summary,.upload):hover:not(:disabled){border-color:var(--mint)}
+#app .tab:focus-visible,#app .desk-nav button:focus-visible{outline-offset:1px}
+
+/* Keep imports near the material selector and playback near the video. */
+#app:is([data-tab=Lecture],[data-tab=Cards]) .material-card,
+#app:not([data-tab=Lecture]) :is(.lecture-files,.actions .caption),
+#app #lecture :is(#play-error,#transcript-status):empty{display:none}
+#app .lecture-files{display:grid;gap:10px;padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:20px}
+#app .lecture-files .upload{display:flex;gap:9px;margin:0;min-height:44px;font-size:14px}
+#app .lecture-files .upload:first-of-type{color:var(--mint);background:#193837;border-color:#32635c}
+#app #lecture{background:#101621;min-width:0}
+#app #lecture .video-wrap{background:none;padding:16px 18px 0}
+#app #lecture video{aspect-ratio:16/9;max-width:clamp(498px,83.55vh,996px);max-height:560px;border:0;border-radius:14px;background:#080c13}
+#app #lecture .lecture-tools{margin:0;padding:14px 18px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:transparent}
+#app .lecture-tools button,#app .lecture-tools label{display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px}
+#app .lecture-tools label{margin-left:auto;color:var(--muted);font-weight:500}
+#app .lecture-tools select{width:auto}
+#app .lecture-tools :is([aria-pressed=true],[aria-expanded=true]),#app #transcript button[aria-current=true]{background:#1c3e3e;color:var(--mint);border-color:#479788}
+#app #transcript,#app #transcript-status{flex:1 0 100%;margin:0;list-style:none;padding:4px}
+#app #transcript li+li{margin-top:6px}
+#app #transcript button{justify-content:start;gap:14px;white-space:normal;line-height:1.45;padding:10px 12px;font-weight:500}
+#app #transcript button:not(:focus-visible){outline:none}
+#app #transcript button span{font-variant-numeric:tabular-nums;color:var(--mint)}
 #app .transcript-search{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:1 0 100%;grid-column:1/-1;min-width:0;max-width:100%;padding:4px;box-sizing:border-box}
 #app .transcript-search label{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;max-width:100%;margin:0;font-weight:600}
 #app .transcript-search input{width:min(100%,16rem);max-width:100%;min-width:0}
@@ -6,3 +43,55 @@
 #app .transcript-search :focus-visible{outline:3px solid #ffd36a;outline-offset:2px}
 #app #transcript li.find-match{outline:2px solid var(--mint);outline-offset:2px;border-radius:10px}
 #app #transcript .find-marker{display:inline-block;margin:2px 6px 2px 8px;padding:1px 7px;border-radius:6px;background:#1c3e3e;color:var(--mint);font-size:12px;font-weight:700}
+#app .actions .caption{padding:0;background:none;margin-right:auto;overflow-wrap:anywhere}
+#app[data-tab=Lecture] .actions #flip{flex:none;background:var(--mint);color:#082822;min-width:112px}
+#app[data-tab=Lecture] #flip kbd{background:#173f3b;color:white}
+
+/* Deck selector and distinct question / answer faces */
+#app #cards{padding:20px}
+#app .card-decks{display:flex;gap:6px}
+#app .card-decks [aria-pressed=true]{background:#3e355a;color:#e2d8ff;border-color:#8975bb}
+#app #cards .flashcard{margin:18px 0 0;min-height:clamp(260px,43vh,500px);padding:clamp(20px,4vw,62px);border-radius:20px;background:radial-gradient(ellipse at top,#373257,transparent 85%),#141926;border-color:#494565}
+#app #cards[data-face=answer] .flashcard{background:radial-gradient(ellipse at top,#194c4a,transparent 85%),#101c24;border-color:#386662}
+#app #cards #card-text{overflow-wrap:anywhere;max-width:100%;font-size:clamp(23px,3vw,38px);line-height:1.23;text-wrap:balance}
+#app #cards #card-count{font-size:11px;color:#ede6ff}
+#app #cards #source-return{margin-top:14px}
+
+/* Graph tools */
+#app #graph-panel .plot-presets button{min-height:54px;gap:12px}
+#app #graph-panel .plot-presets svg{color:var(--lilac);width:24px;height:24px}
+#app #graph-panel .plot-presets button[aria-pressed=true]{border-color:var(--mint);color:var(--mint);background:#183837}
+#app #graph-panel .plot-presets [aria-pressed=true] svg{color:inherit}
+#app #graph-panel .graph-coordinate{font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+#app #graph-panel legend{color:var(--lilac)}
+#app #graph-panel :is(.graph-head,.graph-audio) label:has(input[type=checkbox]){font-weight:500;font-size:14px}
+@media(max-width:900px){
+ #app[data-desk=study]:is([data-tab=Lecture],[data-tab=Cards]) .sidebar{display:flex;flex-direction:column}
+ #app .lecture-files{display:flex;flex-wrap:wrap;padding:0;background:none;border:0}
+ #app .lecture-files label{flex:1}
+ #app .lecture-files h2{display:none}
+}
+@media(max-width:620px){
+ #app .desk-nav{padding:2px;gap:2px}
+ #app #lecture .video-wrap{padding:8px 8px 0}
+ #app #lecture .lecture-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:10px;gap:7px}
+ #app .lecture-tools button,#app .lecture-tools label{font-size:13px;padding:4px;white-space:normal;gap:4px;margin:0}
+ #app .lecture-tools label{flex-wrap:wrap}
+ #app .lecture-tools select{padding:4px}
+ #app #transcript,#app #transcript-status{grid-column:1/-1}
+ #app[data-tab=Lecture] .actions{flex-wrap:wrap}
+ #app .actions .caption{flex:1 1 145px;font-size:13px}
+ #app #cards{padding:12px}
+ #app #graph-panel .plot-presets button{gap:6px}
+}
+
+#app[data-desk=graph] #graph-mode-toggle{background:var(--mint);color:#082822}
+#app #graph-panel .graph-head{display:grid;grid-template-columns:minmax(0,1fr)}
+#app #graph-panel .graph-head label:has(input[type=range]){display:grid;grid-template-columns:minmax(0,1fr)}
+#app #graph-panel .graph-head input[type=range]{width:100%}
+@media(max-width:620px){
+ #app[data-tab=Lecture] .desk-tools:not(:has(details[open])){grid-template-columns:1fr 1fr}
+ #app[data-tab=Lecture] .desk-tools:not(:has(details[open])) .switch-panel:not(:has(#switch-pause:not([hidden]))){grid-column:auto}
+ #app[data-tab=Lecture] .workspace-top{display:flex;flex-wrap:wrap;justify-content:space-between}
+ #app[data-tab=Lecture] .workspace-top .demo-button{width:auto}
+}
