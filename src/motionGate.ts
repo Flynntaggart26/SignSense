@@ -6,6 +6,9 @@ type Direction='next'|'back';
 export const NOSE_COOLDOWN_MS=1500;
 // How long the user must stay near center to re-arm after a step.
 export const NEUTRAL_DWELL_MS=250;
+// Lifting the nose moves the tracked ratio less than nodding down, so the up
+// (back) direction triggers at a lower threshold than the down direction.
+export const NOSE_UP_EASE=0.6;
 
 const limits={tilt:{small:7,standard:12,large:18},gaze:{small:.06,standard:.09,large:.14},nose:{small:.02,standard:.035,large:.06}};
 const turnLimits={small:8,standard:14,large:22};
@@ -25,10 +28,12 @@ export function horizontalThreshold(method:Method,profile:Profile):number {
 // opposite direction stays usable), and with a cooldown, holding the opposite
 // direction for the full hold once the cooldown passes also steps directly.
 // The cooldown itself ignores the return motion right after a step.
-export function makeGate(limit:number,hold:Hold,cooldown=0) {
+export function makeGate(limit:number,hold:Hold,cooldown=0,upEase=1) {
   let candidate:Direction|undefined, neutralSince:number|undefined;
   let since=0, last=-Infinity, armed=true, pausedUntil=-Infinity;
   let lastFired:Direction|undefined;
+  // The up direction may need an easier threshold than the down direction.
+  const limitFor=(delta:number)=>delta<0?limit:limit*upEase;
   const interrupt=()=>{candidate=undefined; neutralSince=undefined};
   function step(delta:number|null,at:number):Direction|null{
     if(!Number.isFinite(at)||at<=last){interrupt();return null}
@@ -38,16 +43,17 @@ export function makeGate(limit:number,hold:Hold,cooldown=0) {
     if(at<pausedUntil){
       // A near-center dwell ends the cooldown early; an overshoot keeps
       // waiting out the cooldown so the return motion is ignored.
-      if(Math.abs(delta)<limit*.55){
+      if(Math.abs(delta)<limitFor(delta)*.55){
         neutralSince??=at;
         if(at-neutralSince>=NEUTRAL_DWELL_MS){pausedUntil=-Infinity;armed=true;lastFired=undefined}
       }else interrupt();
       return null;
     }
     const direction:Direction=delta<0?'next':'back';
-    if(Math.abs(delta)<limit){
+    const effective=limitFor(delta);
+    if(Math.abs(delta)<effective){
       candidate=undefined;
-      if(Math.abs(delta)<limit*.55){
+      if(Math.abs(delta)<effective*.55){
         neutralSince??=at;
         if(at-neutralSince>=NEUTRAL_DWELL_MS){armed=true;lastFired=undefined}
       }else neutralSince=undefined;

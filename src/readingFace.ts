@@ -1,4 +1,4 @@
-import {makeGate,threshold,horizontalThreshold,NOSE_COOLDOWN_MS,type Profile,type Hold,type Method} from './motionGate';
+import {makeGate,threshold,horizontalThreshold,NOSE_COOLDOWN_MS,NOSE_UP_EASE,type Profile,type Hold,type Method} from './motionGate';
 import {createFaceSource, type HeadFrame} from './graph/headSource';
 
 type Direction = 'next' | 'back';
@@ -42,8 +42,11 @@ export function mountReadingFace(host: HTMLElement, navigate: (direction: Direct
     const current = method();
     const holdMs = Number(hold.value) as Hold;
     const cooldown = current === 'nose' ? NOSE_COOLDOWN_MS : 0;
+    // Lifting the nose moves the tracked signal less than nodding down, so the
+    // up (back) direction gets an easier threshold on the vertical axis.
+    const verticalEase = current === 'nose' ? NOSE_UP_EASE : 1;
     return {
-      vertical: makeGate(threshold(current, profile.value as Profile), holdMs, cooldown),
+      vertical: makeGate(threshold(current, profile.value as Profile), holdMs, cooldown, verticalEase),
       horizontal: makeGate(horizontalThreshold(current, profile.value as Profile), holdMs, cooldown),
     };
   };

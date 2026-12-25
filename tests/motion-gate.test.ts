@@ -1,5 +1,5 @@
 import {it,expect} from 'vitest';
-import {makeGate,threshold,horizontalThreshold,NOSE_COOLDOWN_MS} from '../src/motionGate';
+import {makeGate,threshold,horizontalThreshold,NOSE_COOLDOWN_MS,NOSE_UP_EASE} from '../src/motionGate';
 it('R1 distinct units',()=>{
  for(const [p,t,g] of [['small',7,.06],['standard',12,.09],['large',18,.14]] as const){
   expect(threshold('tilt',p)).toBe(t);expect(threshold('gaze',p)).toBe(g);
@@ -74,4 +74,17 @@ it('R8 a near-center dwell during the cooldown re-arms early',()=>{
  step(13,1300);
  expect(step(13,1650)).toBeNull();
  expect(step(13,2000)).toBe('back');
+});
+it('R9 an easier up threshold lifts the nose without extra effort',()=>{
+ const gate=makeGate(10,500,0,NOSE_UP_EASE),step=gate.step;
+ // Down still needs the full threshold.
+ step(-9,0);step(-9,250);
+ expect(step(-9,500)).toBeNull();
+ expect(step(-9,600)).toBeNull();
+ expect(step(-9,650)).toBeNull();
+ // Up triggers at 60% of the down threshold.
+ step(0,700);step(0,950);
+ step(6,1000);
+ expect(step(6,1300)).toBeNull();
+ expect(step(6,1500)).toBe('back');
 });
