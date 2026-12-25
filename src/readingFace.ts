@@ -5,6 +5,8 @@ type Direction = 'next' | 'back';
 
 const finite = (value: number | null | undefined): value is number => typeof value === 'number' && Number.isFinite(value);
 const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
+// Steady-face window for the automatic center calibration.
+const CALIBRATION_DWELL_MS = 400;
 
 // A sustained nose, head or eye movement produces one step. Vertical (nose tip
 // or head pitch) and horizontal (head turn or eye gaze) run as two independent
@@ -17,7 +19,7 @@ export function mountReadingFace(host: HTMLElement, navigate: (direction: Direct
     <label>Navigation method <select id="motion-method"><option value="nose" selected>Nose & head turn (down / up / left / right)</option><option value="tilt">Head tilt & turn</option><option value="gaze">Eye gaze</option></select></label>
     <label>Multi-page PDF <select id="motion-step"><option value="page">Turn page</option><option value="passage">Move by passage</option></select></label>
     <label>Movement <select id="motion-profile"><option value="small">Small movement</option><option value="standard" selected>Standard</option><option value="large">Large movement</option></select></label>
-    <label>Hold for <select id="motion-hold"><option value="500">0.5 seconds</option><option value="700" selected>0.7 seconds</option><option value="1100">1.1 seconds</option></select></label>
+    <label>Hold for <select id="motion-hold"><option value="300">0.3 seconds</option><option value="500" selected>0.5 seconds</option><option value="700">0.7 seconds</option><option value="1100">1.1 seconds</option></select></label>
     <button type="button" id="motion-start">Start</button>
     <button type="button" id="motion-calibrate" disabled>Calibrate</button>
     <label><input type="checkbox"> Reverse direction</label>
@@ -155,14 +157,14 @@ export function mountReadingFace(host: HTMLElement, navigate: (direction: Direct
     if (current === 'nose') {
       if (center === undefined && vertical !== null) {
         stableV ??= frame.at;
-        if (samples.length >= 5 && frame.at - stableV >= 500) {
+        if (samples.length >= 5 && frame.at - stableV >= CALIBRATION_DWELL_MS) {
           center = mean(samples); gates.vertical.reset(); stableV = undefined;
           status.textContent = practice.checked ? 'Nose tracking ready. Practice only.' : 'Tracking your nose. ' + noseDirections() + ' ' + turnDirections();
         }
       }
       if (hCenter === undefined && horizontal !== null) {
         stableH ??= frame.at;
-        if (yawSamples.length >= 5 && frame.at - stableH >= 500) {
+        if (yawSamples.length >= 5 && frame.at - stableH >= CALIBRATION_DWELL_MS) {
           hCenter = mean(yawSamples); gates.horizontal.reset(); stableH = undefined;
         }
       }
@@ -181,10 +183,10 @@ export function mountReadingFace(host: HTMLElement, navigate: (direction: Direct
     const direction: Direction | null = verticalStep ?? horizontalStep;
     if (!direction) return;
     if (current === 'nose') cooling = true;
-    if (practice.checked) status.textContent = 'Practice: ' + direction + '. ' + (current === 'nose' ? 'Wait a moment, then look straight ahead.' : 'Return to center.');
+    if (practice.checked) status.textContent = 'Practice: ' + direction + '. Return to center.';
     else {
       navigate(direction);
-      if (current === 'nose') status.textContent = (direction === 'next' ? 'Next' : 'Back') + '. Wait a moment, then look straight ahead.';
+      if (current === 'nose') status.textContent = (direction === 'next' ? 'Next' : 'Back') + '. Return to center to go back.';
     }
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });

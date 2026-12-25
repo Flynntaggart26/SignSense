@@ -61,14 +61,14 @@ it('defaults to nose-tip tracking, self-calibrates, and ignores the return motio
   expect(go).not.toHaveBeenCalled();
   feed(.5,700,1400);
   expect(go.mock.calls).toEqual([['next']]);
-  feed(.4,1500,4300);
+  feed(.4,1500,2600);
   expect(go.mock.calls).toEqual([['next']]);
-  feed(.4,4400,5000);
+  feed(.4,2900,3300);
   expect(go.mock.calls).toEqual([['next']]);
-  feed(.45,5100,5600);
-  feed(.4,5700,6400);
+  feed(.45,3500,3800);
+  feed(.4,3900,4600);
   expect(go.mock.calls).toEqual([['next'],['back']]);
-  feed(.5,6500,9300);
+  feed(.5,4700,6100);
   expect(go.mock.calls).toEqual([['next'],['back']]);
   expect(host.querySelector<HTMLVideoElement>('.motion-preview')!.hidden).toBe(false);
   api.stop();
@@ -88,13 +88,13 @@ it('turns the head sideways as a second axis with its own cooldown',async()=>{
   feed(.45,-16,700,1400);
   expect(go.mock.calls).toEqual([['next']]);
   // The return turn during the cooldown is ignored, as is staying turned.
-  feed(.45,16,1500,4300);
+  feed(.45,16,1500,2600);
   expect(go.mock.calls).toEqual([['next']]);
-  feed(.45,16,4400,4800);
+  feed(.45,16,2900,3300);
   expect(go.mock.calls).toEqual([['next']]);
   // Neutral rearms the gate; turning left now fires back.
-  feed(.45,0,4900,5400);
-  feed(.45,16,5500,6200);
+  feed(.45,0,3500,3800);
+  feed(.45,16,3900,4600);
   expect(go.mock.calls).toEqual([['next'],['back']]);
  }finally{api.stop();clock.mockRestore()}
 });

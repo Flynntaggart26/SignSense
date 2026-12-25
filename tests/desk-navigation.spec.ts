@@ -129,7 +129,7 @@ test('a sideways head turn also turns the PDF page',async({page})=>{
  await expect(current).toHaveAttribute('data-page','3',{timeout:5000});
  // The return turn during the horizontal cooldown is ignored.
  await page.evaluate(()=>Reflect.set(window,'headYaw',16));
- await page.waitForTimeout(1200);
+ await page.waitForTimeout(900);
  await expect(current).toHaveAttribute('data-page','3');
 });
 
@@ -162,12 +162,13 @@ test('nose-tip tracking starts without manual calibration and waits out the retu
  await page.evaluate(()=>Reflect.set(window,'nose',.5));
  await expect(current).toHaveAttribute('data-page','2',{timeout:5000});
  await expect(status).toContainText('Next.');
+ // The return motion during the short cooldown is ignored.
  await page.evaluate(()=>Reflect.set(window,'nose',.4));
- await page.waitForTimeout(1200);
+ await page.waitForTimeout(600);
  await expect(current).toHaveAttribute('data-page','2');
- await page.waitForTimeout(2200);
+ // A brief pause at center re-arms, then nose up goes back a page.
  await page.evaluate(()=>Reflect.set(window,'nose',.45));
- await page.waitForTimeout(800);
+ await page.waitForTimeout(500);
  await page.evaluate(()=>Reflect.set(window,'nose',.4));
  await expect(current).toHaveAttribute('data-page','1',{timeout:5000});
 });

@@ -1,9 +1,11 @@
 export type Profile='small'|'standard'|'large';
-export type Hold=500|700|1100;
+export type Hold=300|500|700|1100;
 export type Method='nose'|'tilt'|'gaze';
 type Direction='next'|'back';
 
-export const NOSE_COOLDOWN_MS=3000;
+export const NOSE_COOLDOWN_MS=1500;
+// How long the user must stay near center to re-arm after a step.
+export const NEUTRAL_DWELL_MS=250;
 
 const limits={tilt:{small:7,standard:12,large:18},gaze:{small:.06,standard:.09,large:.14},nose:{small:.02,standard:.035,large:.06}};
 const turnLimits={small:8,standard:14,large:22};
@@ -38,7 +40,7 @@ export function makeGate(limit:number,hold:Hold,cooldown=0) {
       // waiting out the cooldown so the return motion is ignored.
       if(Math.abs(delta)<limit*.55){
         neutralSince??=at;
-        if(at-neutralSince>=350){pausedUntil=-Infinity;armed=true;lastFired=undefined}
+        if(at-neutralSince>=NEUTRAL_DWELL_MS){pausedUntil=-Infinity;armed=true;lastFired=undefined}
       }else interrupt();
       return null;
     }
@@ -47,7 +49,7 @@ export function makeGate(limit:number,hold:Hold,cooldown=0) {
       candidate=undefined;
       if(Math.abs(delta)<limit*.55){
         neutralSince??=at;
-        if(at-neutralSince>=350){armed=true;lastFired=undefined}
+        if(at-neutralSince>=NEUTRAL_DWELL_MS){armed=true;lastFired=undefined}
       }else neutralSince=undefined;
       return null;
     }
