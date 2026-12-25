@@ -8,3 +8,4 @@ playwright-report/
 test-results/
 artifacts/
 __pycache__/
+.vercel

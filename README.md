@@ -1,5 +1,7 @@
 # SignSense
 
+**Live app:** https://signsense-rust.vercel.app
+
 SignSense is a local study page for a PDF handout, geography flashcards, and a captioned lecture. Buttons and keyboard controls work without a camera. Optional hand tracking runs in a local worker; it requires explicit camera permission and uses video only. Camera frames are not recorded or stored.
 
 ## Run locally
