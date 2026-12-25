@@ -18,34 +18,53 @@ export function horizontalThreshold(method:Method,profile:Profile):number {
   return method==='gaze'?limits.gaze[profile]:turnLimits[profile];
 }
 
-// A sustained movement produces one step. Returning to center arms the next step.
-// A cooldown keeps the return motion after a step from being read as the opposite step.
+// A sustained movement produces one step. After a step the gate disarms:
+// a short dwell near center re-arms it (even during the cooldown, so the
+// opposite direction stays usable), and with a cooldown, holding the opposite
+// direction for the full hold once the cooldown passes also steps directly.
+// The cooldown itself ignores the return motion right after a step.
 export function makeGate(limit:number,hold:Hold,cooldown=0) {
   let candidate:Direction|undefined, neutralSince:number|undefined;
   let since=0, last=-Infinity, armed=true, pausedUntil=-Infinity;
+  let lastFired:Direction|undefined;
   const interrupt=()=>{candidate=undefined; neutralSince=undefined};
   function step(delta:number|null,at:number):Direction|null{
     if(!Number.isFinite(at)||at<=last){interrupt();return null}
     if(at-last>350)interrupt();
     last=at;
-    if(at<pausedUntil){interrupt();return null}
     if(delta===null||!Number.isFinite(delta)){interrupt();return null}
+    if(at<pausedUntil){
+      // A near-center dwell ends the cooldown early; an overshoot keeps
+      // waiting out the cooldown so the return motion is ignored.
+      if(Math.abs(delta)<limit*.55){
+        neutralSince??=at;
+        if(at-neutralSince>=350){pausedUntil=-Infinity;armed=true;lastFired=undefined}
+      }else interrupt();
+      return null;
+    }
+    const direction:Direction=delta<0?'next':'back';
     if(Math.abs(delta)<limit){
       candidate=undefined;
       if(Math.abs(delta)<limit*.55){
         neutralSince??=at;
-        if(at-neutralSince>=350)armed=true;
+        if(at-neutralSince>=350){armed=true;lastFired=undefined}
       }else neutralSince=undefined;
       return null;
     }
     neutralSince=undefined;
-    if(!armed)return null;
-    const direction=delta<0?'next':'back';
-    if(candidate!==direction){candidate=direction;since=at}
-    if(at-since<hold)return null;
-    armed=false;candidate=undefined;
+    if(armed){
+      if(candidate!==direction){candidate=direction;since=at}
+      if(at-since<hold)return null;
+    }else{
+      // Without a center stop, holding the opposite direction after the
+      // cooldown also steps, so "turn the other way and hold" works.
+      if(!cooldown||!lastFired||direction===lastFired)return null;
+      if(candidate!==direction){candidate=direction;since=at}
+      if(at-since<hold)return null;
+    }
+    armed=false;candidate=undefined;lastFired=direction;
     if(cooldown>0)pausedUntil=at+cooldown;
     return direction;
   }
-  return {step,reset(){interrupt();last=-Infinity;armed=true;pausedUntil=-Infinity},cooldownLeft(at:number){return Math.max(0,pausedUntil-at)}};
+  return {step,reset(){interrupt();last=-Infinity;armed=true;pausedUntil=-Infinity;lastFired=undefined},cooldownLeft(at:number){return Math.max(0,pausedUntil-at)}};
 }

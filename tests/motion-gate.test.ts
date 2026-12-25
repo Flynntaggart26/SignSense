@@ -54,3 +54,26 @@ it('R6 a cooldown ignores the return motion, then requires a neutral rearm',()=>
  expect(feed(0,9100,9500)).toBeNull();
  expect(feed(-.05,9600,10300)).toBe('next');
 });
+it('R7 holding the opposite direction after the cooldown steps back directly',()=>{
+ const gate=makeGate(14,700,NOSE_COOLDOWN_MS);
+ const feed=(delta:number,from:number,to:number)=>{let hit:string|null=null;for(let t=from;t<=to;t+=100){const step=gate.step(delta,t);if(step)hit=step}return hit};
+ // Nose down fires one next step.
+ expect(feed(-16,0,700)).toBe('next');
+ // Turning the other way inside the cooldown is ignored.
+ expect(feed(16,800,3600)).toBeNull();
+ // Once the cooldown passes, holding the opposite direction fires back
+ // without a center stop.
+ expect(feed(16,3700,4300)).toBeNull();
+ expect(feed(16,4400,4400)).toBe('back');
+});
+it('R8 a near-center dwell during the cooldown re-arms early',()=>{
+ const {step}=makeGate(12,700,NOSE_COOLDOWN_MS);
+ step(-13,0);step(-13,350);
+ expect(step(-13,700)).toBe('next');
+ // Back near center during the cooldown: a short dwell lifts the pause.
+ expect(step(0,1000)).toBeNull();
+ expect(step(0,1350)).toBeNull();
+ step(13,1400);
+ expect(step(13,1750)).toBeNull();
+ expect(step(13,2100)).toBe('back');
+});

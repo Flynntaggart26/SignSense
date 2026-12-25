@@ -62,7 +62,7 @@ export function mountReadingFace(host: HTMLElement, navigate: (direction: Direct
   const instructions = () => {
     const holdSeconds = Number(hold.value) / 1000;
     if (method() === 'nose') {
-      help.textContent = noseDirections().replace(/\.$/, '') + '. ' + turnDirections().replace(/\.$/, '') + '. Hold for ' + holdSeconds + ' seconds, then look straight ahead. After each step tracking waits ' + NOSE_COOLDOWN_MS / 1000 + ' seconds so returning to center is ignored. Works with handouts and cards.';
+      help.textContent = noseDirections().replace(/\.$/, '') + '. ' + turnDirections().replace(/\.$/, '') + '. Hold for ' + holdSeconds + ' seconds, then return to center: a brief pause there arms the next step, and holding the opposite direction also steps once the short lockout passes. The return motion right after a step is ignored. Works with handouts and cards.';
       return;
     }
     const [next, back] = method() === 'tilt' ? ['Tilt down', 'tilt up'] : ['Look right', 'look left'];
