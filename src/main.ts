@@ -99,6 +99,7 @@ import {mountDesk} from './desk';
 import {mountStudio} from './studio';
 import {mountA11yManager,getA11y,setA11y} from './a11y/index';
 import './prism.css';
+import './modern.css';
 import './display.css';
 import './a11y/a11y.css';
 const q=<T extends HTMLElement>(s:string)=>app.querySelector<T>(s)!;
