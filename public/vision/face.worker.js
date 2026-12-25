@@ -53,6 +53,19 @@ scope.onmessage = async (event) => {
     }
     let gazeX = null, gazeY = null;
     const landmarks = result.faceLandmarks?.[0];
+    // Nose tip height relative to the eyes and chin. Translation and camera
+    // distance cancel out, so a downward nod raises this ratio and an upward
+    // nod lowers it without depending on where the face sits in the frame.
+    let noseY = null;
+    if (landmarks && landmarks.length > 152) {
+      const nose = (landmarks[1].y + landmarks[4].y) / 2;
+      const eye = (landmarks[33].y + landmarks[133].y + landmarks[362].y + landmarks[263].y) / 4;
+      const span = landmarks[152].y - eye;
+      if (Number.isFinite(span) && span > 0.02) {
+        const ratio = (nose - eye) / span;
+        if (Number.isFinite(ratio)) noseY = ratio;
+      }
+    }
     // Measure each iris inside its eye, independent of where the face is in the frame.
     if (matrices.length === 1 && landmarks?.length >= 478) {
       const ratios = [[468,33,133,159,145],[473,362,263,386,374]].map(([center,a,b,top,bottom])=>{
@@ -64,7 +77,7 @@ scope.onmessage = async (event) => {
       if (ratios.every(r=>r !== null && r >= 0 && r <= 1))
         gazeX = (ratios[0]+ratios[1])/2 - .5;
     }
-    scope.postMessage({ type: 'frame', yaw, pitch, gazeX, gazeY, at });
+    scope.postMessage({ type: 'frame', yaw, pitch, gazeX, gazeY, noseY, at });
   } catch (error) {
     scope.postMessage({ type: 'error', message: error instanceof Error ? error.message : 'Face tracking failed' });
   } finally { image.close(); busy = false; }

@@ -38,7 +38,7 @@ export function mountDesk(app:HTMLElement,dispatch:(command:Command)=>void){
  const study=document.createElement('button');study.type='button';study.append(icon('book'),'Study desk');
  graph.prepend(icon('graph'));
  nav.append(study,graph);q('.brand').after(nav);bar.after(q('#mode-status'));
- welcome.innerHTML='<div class="desk-copy"><h1>Study desk</h1><p>Read, review cards or watch a lecture.</p></div><div class="desk-tools"><details id="motion"><summary>Head &amp; eye control</summary><div id="motion-body"></div></details></div>';
+ welcome.innerHTML='<div class="desk-copy"><h1>Study desk</h1><p>Read, review cards or watch a lecture.</p></div><div class="desk-tools"><details id="motion"><summary>Face &amp; eye control</summary><div id="motion-body"></div></details></div>';
  q('#motion summary').prepend(icon('eye'));
  hand.querySelector('summary')!.replaceChildren(icon('hand'),'Hand controls');
  q('.desk-tools').append(hand,q('.switch-panel'));
@@ -120,7 +120,7 @@ export function mountDesk(app:HTMLElement,dispatch:(command:Command)=>void){
  new MutationObserver(()=>{q('#position-source').textContent=headStop.disabled?'Manual':'Head control'}).observe(headStop,{attributes:true,attributeFilter:['disabled']});
  graphRight.append(session);
  q('#graph-panel').append(graphRight);
- q('#motion-body').insertAdjacentHTML('afterbegin','<div class="motion-heading"><strong>Head &amp; eye navigation</strong><span>Video stays on this device</span></div>');
+ q('#motion-body').insertAdjacentHTML('afterbegin','<div class="motion-heading"><strong>Nose, face &amp; eye navigation</strong><span>Video stays on this device</span></div>');
  q('.camera-icon').replaceChildren(icon('hand'));
  const motionHeading=q('.motion-heading');
  const badge=document.createElement('span');

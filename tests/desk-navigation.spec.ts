@@ -83,6 +83,7 @@ test('a calibrated tilt turns the PDF page and gaze can turn it back',async({pag
  const current=page.locator('#reader [aria-current=true]');
  await expect(current).toHaveAttribute('data-page','1',{timeout:20000});
  await page.locator('#motion summary').click();
+ await page.getByLabel('Navigation method').selectOption('tilt');
  await page.locator('#motion-start').click();
  await page.locator('#motion-calibrate').click();
  await page.evaluate(()=>Reflect.set(window,'tilt',-16));
@@ -91,4 +92,43 @@ test('a calibrated tilt turns the PDF page and gaze can turn it back',async({pag
  await page.locator('#motion-calibrate').click();
  await page.evaluate(()=>Reflect.set(window,'gaze',.18));
  await expect(current).toHaveAttribute('data-page','1');
+});
+
+test('nose-tip tracking starts without manual calibration and waits out the return motion',async({page})=>{
+ await page.addInitScript(()=>{
+   const WorkerClass=window.Worker;
+   window.Worker=function(script:string|URL,options?:WorkerOptions){
+     if(!String(script).includes('face.worker.js'))return new WorkerClass(script,options);
+     const fake={
+       onmessage:null as null|((event:MessageEvent)=>void),terminate(){},
+       postMessage(message:{type:string,image?:ImageBitmap}){
+         message.image?.close();
+         const data=message.type==='init'?{type:'ready'}:{
+           type:'frame',yaw:0,pitch:0,gazeX:0,noseY:Reflect.get(window,'nose')??.45,at:performance.now()
+         };
+         this.onmessage?.({data} as MessageEvent);
+       }
+     };
+     return fake as unknown as Worker;
+   } as typeof Worker;
+ });
+ await page.goto('./');
+ const current=page.locator('#reader [aria-current=true]');
+ await expect(current).toHaveAttribute('data-page','1',{timeout:20000});
+ await page.locator('#motion summary').click();
+ await page.locator('#motion-start').click();
+ const status=page.locator('#motion-body [role=status]');
+ await expect(status).toContainText('Tracking your nose',{timeout:10000});
+ await expect(page.locator('.motion-preview')).toBeVisible();
+ await page.evaluate(()=>Reflect.set(window,'nose',.5));
+ await expect(current).toHaveAttribute('data-page','2',{timeout:5000});
+ await expect(status).toContainText('Next.');
+ await page.evaluate(()=>Reflect.set(window,'nose',.4));
+ await page.waitForTimeout(1200);
+ await expect(current).toHaveAttribute('data-page','2');
+ await page.waitForTimeout(2200);
+ await page.evaluate(()=>Reflect.set(window,'nose',.45));
+ await page.waitForTimeout(800);
+ await page.evaluate(()=>Reflect.set(window,'nose',.4));
+ await expect(current).toHaveAttribute('data-page','1',{timeout:5000});
 });

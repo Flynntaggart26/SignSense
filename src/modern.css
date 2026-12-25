@@ -438,6 +438,12 @@ body{
   background:#0e1523;border:1px solid var(--line);box-shadow:0 16px 38px rgba(0,0,0,.32);
 }
 #app #motion-body{gap:10px}
+#app #motion-body .motion-preview{
+  display:block;flex:0 0 148px;width:148px;max-width:100%;aspect-ratio:4/3;object-fit:cover;
+  border:1px solid var(--line-strong);border-radius:12px;background:#05080e;
+  transform:scaleX(-1);box-shadow:0 10px 24px rgba(0,0,0,.32);
+}
+#app #motion-body .motion-preview[hidden]{display:none}
 #app #motion-body .motion-heading strong{font-size:16px;color:#eef3fb}
 #app #motion-body .motion-heading span,#app #pose-state,#app #perf-state,#app .graph-session strong{
   background:rgba(255,255,255,.045);border:1px solid var(--quiet-line);border-radius:999px;padding:5px 11px;color:#c6d2e2;font-size:12px;font-weight:600;
@@ -522,6 +528,7 @@ body{
   #app #graph-panel .curve-editor{padding:10px}
   #app #graph-panel .graph-nav button{flex:1;min-width:0;padding:0 10px}
   #app #motion-body,#app #assist-controls{padding:12px;border-radius:14px}
+  #app #motion-body .motion-preview{flex-basis:116px;width:116px}
   #app dialog{padding:18px;border-radius:18px}
 }
 @media(max-width:380px){

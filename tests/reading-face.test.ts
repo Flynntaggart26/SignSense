@@ -40,12 +40,39 @@ it('R5 practice never navigates and exiting requires calibration',async()=>{
  let at=0;const clock=vi.spyOn(performance,'now').mockImplementation(()=>at);
  const feed=(pitch:number,n:number)=>{for(let i=0;i<n;i++)emit({at:at+=100,pitch,yaw:0})};
  try{
-  choose('motion-profile','small');choose('motion-hold','500');click('motion-practice');
+  choose('motion-method','tilt');choose('motion-profile','small');choose('motion-hold','500');click('motion-practice');
   click('motion-start');await Promise.resolve();feed(0,5);click('motion-calibrate');feed(-8,6);
   expect(host.querySelector('[role=status]')!.textContent).toContain('Practice: next');
   click('motion-practice');feed(-8,10);expect(go).not.toHaveBeenCalled();
   feed(0,10);click('motion-calibrate');feed(-8,6);expect(go).toHaveBeenCalledTimes(1);
   at+=1100;feed(0,6);feed(8,8);expect(go).toHaveBeenCalledTimes(1);
+ }finally{api.stop();clock.mockRestore()}
+});
+it('defaults to nose-tip tracking, self-calibrates, and ignores the return motion during the cooldown',async()=>{
+ const host=document.createElement('div'),go=vi.fn(),api=mountReadingFace(host,go);
+ const start=host.querySelector<HTMLButtonElement>('#motion-start')!;
+ let at=0;const clock=vi.spyOn(performance,'now').mockImplementation(()=>at);
+ const feed=(noseY:number,from:number,to:number)=>{for(let t=from;t<=to;t+=100){at=t;emit({at:t,yaw:0,pitch:null,gazeX:null,noseY})}};
+ try{
+  expect(host.querySelector<HTMLSelectElement>('#motion-method')!.value).toBe('nose');
+  start.click();await Promise.resolve();
+  feed(.45,100,600);
+  expect(host.querySelector('[role=status]')!.textContent).toContain('Tracking your nose');
+  expect(go).not.toHaveBeenCalled();
+  feed(.5,700,1400);
+  expect(go.mock.calls).toEqual([['next']]);
+  feed(.4,1500,4300);
+  expect(go.mock.calls).toEqual([['next']]);
+  feed(.4,4400,5000);
+  expect(go.mock.calls).toEqual([['next']]);
+  feed(.45,5100,5600);
+  feed(.4,5700,6400);
+  expect(go.mock.calls).toEqual([['next'],['back']]);
+  feed(.5,6500,9300);
+  expect(go.mock.calls).toEqual([['next'],['back']]);
+  expect(host.querySelector<HTMLVideoElement>('.motion-preview')!.hidden).toBe(false);
+  api.stop();
+  expect(host.querySelector<HTMLVideoElement>('.motion-preview')!.hidden).toBe(true);
  }finally{api.stop();clock.mockRestore()}
 });
 
