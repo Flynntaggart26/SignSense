@@ -40,6 +40,38 @@ for(const voice of voices){
   hashes[voice.name]=createHash('sha256').update(model).digest('hex');
 }
 
+const remoteVoices=[
+  ['Fettah','Turkish (tr_TR)','CC0'],
+  ['Bryce','English (en_US)','public domain'],
+  ['LJ Speech','English (en_US)','public domain'],
+  ['Kristin','English (en_US)','public domain'],
+  ['Joe','English (en_US)','CC0'],
+  ['Kathleen','English (en_US)','CC0'],
+  ['Cori','English (en_GB)','public domain'],
+  ['Thorsten','German (de_DE)','CC0'],
+  ['Kerstin','German (de_DE)','CC0'],
+  ['DaveFX','Spanish (es_ES)','CC0'],
+  ['ALD','Spanish (es_MX)','Unlicense (public domain)'],
+  ['Carlfm','Spanish (es_ES)','public domain'],
+  ['Gilles','French (fr_FR)','CC0'],
+  ['Faber','Portuguese (pt_BR)','CC0'],
+  ['Denis','Russian (ru_RU)','CC0'],
+  ['Dmitri','Russian (ru_RU)','CC0'],
+  ['Ukrainian TTS','Ukrainian (uk_UA)','CC0'],
+  ['Gosia','Polish (pl_PL)','CC0'],
+  ['Darkman','Polish (pl_PL)','CC0'],
+  ['Nathalie','Dutch (nl_BE)','CC0'],
+  ['Jirka','Czech (cs_CZ)','CC0'],
+  ['Lili','Slovak (sk_SK)','CC0'],
+  ['Anna','Hungarian (hu_HU)','CC0'],
+  ['Imre','Hungarian (hu_HU)','CC0'],
+  ['NST','Swedish (sv_SE)','CC0'],
+  ['Talesyntese','Norwegian (no_NO)','CC0'],
+  ['Talesyntese','Danish (da_DK)','CC0'],
+  ['Harri','Finnish (fi_FI)','CC0'],
+  ['Mihai','Romanian (ro_RO)','CC0'],
+  ['Rapunzelina','Greek (el_GR)','CC0'],
+];
 await writeFile(new URL('NOTICE.md',target),`# Local neural voices
 
 The files in this directory provide optional on-device neural speech synthesis (Piper).
@@ -47,7 +79,8 @@ The files in this directory provide optional on-device neural speech synthesis (
 - \`ort-wasm-simd.wasm\`, \`ort-wasm-simd-threaded.wasm\` and \`ort-wasm.wasm\` are copied from onnxruntime-web 1.18.0 (MIT License, Microsoft).
 - \`piper_phonemize.wasm\`, \`piper_phonemize.data\` and \`piper_phonemize.js\` are copied from @diffusionstudio/piper-wasm 1.0.0 (MIT License), a WebAssembly build of Rhasspy Piper.
 - \`voices/tr_TR-fahrettin-medium.onnx\` and its config are from https://huggingface.co/diffusionstudio/piper-voices (voice: fahrettin, CC0 dataset from NabuCasa/voice-datasets; trained by the Piper community).
-- Additional voices are downloaded on first use from https://huggingface.co/diffusionstudio/piper-voices and cached in the browser: fettah (Turkish, CC0) and bryce (English, public domain).
+- Additional voices are downloaded on first use from https://huggingface.co/diffusionstudio/piper-voices and cached in the browser:
+${remoteVoices.map(([name,language,license])=>`  - ${name}: ${language}, ${license}`).join('\n')}
 
 SHA-256 of bundled voices:
 ${Object.entries(hashes).map(([name,hash])=>`- ${name}.onnx: ${hash}`).join('\n')}

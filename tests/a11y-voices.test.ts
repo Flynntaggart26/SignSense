@@ -1,16 +1,34 @@
 import {test,expect} from 'vitest';
-import {NEURAL_VOICES,findNeuralVoice,splitTextIntoChunks} from '../src/a11y/voices';
+import {NEURAL_VOICES,findNeuralVoice,neuralLanguageLabel,splitTextIntoChunks} from '../src/a11y/voices';
 import {AUTO_READ_KEY,mountAutoReadPreference} from '../src/a11y/preferences';
 
 test('neural voice catalog offers a bundled Turkish voice and free downloadable voices',()=>{
   const keys=new Set(NEURAL_VOICES.map(voice=>voice.key));
   expect(keys.size).toBe(NEURAL_VOICES.length);
+  expect(NEURAL_VOICES.length).toBeGreaterThanOrEqual(25);
   expect(NEURAL_VOICES.filter(voice=>voice.bundled).map(voice=>voice.id)).toEqual(['tr_TR-fahrettin-medium']);
   expect(findNeuralVoice('tr_TR-fettah-medium')?.key).toBe('neural:tr_TR-fettah-medium');
   expect(findNeuralVoice('neural:en_US-bryce-medium')?.lang).toBe('en-US');
+  expect(findNeuralVoice('neural:de_DE-thorsten-medium')).toMatchObject({
+    lang:'de-DE',
+    remoteBase:'de/de_DE/thorsten/medium/de_DE-thorsten-medium',
+    license:'CC0',
+    bundled:false,
+  });
+  expect(findNeuralVoice('neural:en_GB-cori-high')?.remoteBase).toBe('en/en_GB/cori/high/en_GB-cori-high');
+  expect(neuralLanguageLabel('tr-TR')).toBe('Türkçe');
+  expect(neuralLanguageLabel('es-MX')).toBe('İspanyolca');
+  const languages=new Set(NEURAL_VOICES.map(voice=>voice.lang.split('-')[0]));
+  for(const language of ['tr','en','de','es','fr','pt','ru','uk','pl','nl','hu','el'])expect(languages.has(language)).toBe(true);
   for(const voice of NEURAL_VOICES){
     expect(['CC0','Kamu malı']).toContain(voice.license);
-    expect(voice.sizeBytes).toBeGreaterThan(50_000_000);
+    expect(voice.sizeBytes).toBeGreaterThan(20_000_000);
+    expect(voice.key).toBe(`neural:${voice.id}`);
+    if(!voice.bundled){
+      expect(voice.remoteBase.endsWith(`/${voice.id}`)).toBe(true);
+      expect(voice.remoteBase.startsWith(`${voice.id.split('_')[0]}/`)).toBe(true);
+      expect(voice.id.split('-')).toHaveLength(3);
+    }
   }
 });
 

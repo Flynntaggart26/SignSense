@@ -97,7 +97,7 @@ if(controls){
 }
 import {mountDesk} from './desk';
 import {mountStudio} from './studio';
-import {mountA11yManager,getA11y,setA11y} from './a11y/index';
+import {mountA11yManager,getA11y,setA11y,neuralLanguageLabel} from './a11y/index';
 import './prism.css';
 import './modern.css';
 import './display.css';
@@ -174,16 +174,18 @@ const refreshVoices=()=>{
   const voices=a11y.tts.getVoices();
   const groups:HTMLElement[]=[];
   const neural=voices.filter(v=>v.kind==='neural');
-  if(neural.length){
-    const group=document.createElement('optgroup');group.label='Yerel nöral sesler';
-    for(const v of neural){
-      const o=document.createElement('option');o.value=v.name;
-      const language=v.lang.startsWith('tr')?'Türkçe':'İngilizce';
-      const stateText=v.ready?'hazır':`ilk kullanımda ~${v.sizeMB} MB indirilir`;
-      o.textContent=`${v.label} — ${language} nöral (${stateText})`;
-      group.append(o);
+  const neuralGroups=new Map<string,HTMLOptGroupElement>();
+  for(const v of neural){
+    const language=neuralLanguageLabel(v.lang);
+    let group=neuralGroups.get(language);
+    if(!group){
+      group=document.createElement('optgroup');group.label=`${language} nöral sesler`;
+      neuralGroups.set(language,group);groups.push(group);
     }
-    groups.push(group);
+    const o=document.createElement('option');o.value=v.name;
+    const stateText=v.ready?'hazır':`ilk kullanımda ~${v.sizeMB} MB indirilir`;
+    o.textContent=`${v.label} — nöral (${stateText})`;
+    group.append(o);
   }
   const system=voices.filter(v=>v.kind==='system');
   if(system.length){
