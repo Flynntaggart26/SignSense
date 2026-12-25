@@ -1,4 +1,5 @@
 export const VOICE_BASE='https://huggingface.co/diffusionstudio/piper-voices/resolve/main/';
+export const TTS_CACHE_NAME='signsense-tts-v1';
 
 export type NeuralVoiceDefinition={
   id:string;

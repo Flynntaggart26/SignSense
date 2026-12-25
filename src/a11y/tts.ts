@@ -1,4 +1,4 @@
-import {NEURAL_VOICES,findNeuralVoice,type NeuralVoiceDefinition} from './voices';
+import {NEURAL_VOICES,VOICE_BASE,TTS_CACHE_NAME,findNeuralVoice,type NeuralVoiceDefinition} from './voices';
 import {canUseNeural,createPiperClient,type PiperClient,type PiperProgress,type PiperStage} from './piper-client';
 
 export type TtsState='idle'|'speaking'|'paused'|'error';
@@ -29,7 +29,8 @@ export type TtsProgressEvent={
 };
 export type TtsNoticeEvent={type:'notice';message:string};
 export type TtsDoneEvent={type:'done';voiceName:string};
-export type TtsEvent=TtsProgressEvent|TtsNoticeEvent|TtsDoneEvent;
+export type TtsCatalogEvent={type:'catalog'};
+export type TtsEvent=TtsProgressEvent|TtsNoticeEvent|TtsDoneEvent|TtsCatalogEvent;
 
 type TtsOptions={onEvent?:(event:TtsEvent)=>void};
 
@@ -89,6 +90,27 @@ export function mountTts(options:TtsOptions={}){
     }
   };
   const notice=(message:string)=>{emit({type:'notice',message});};
+
+  // Remote voices downloaded before a reload are already in Cache Storage;
+  // mark them ready so the library does not ask to download them again.
+  const loadCachedVoices=()=>{
+    if(!piper||typeof caches==='undefined')return;
+    void (async()=>{
+      try{
+        const cache=await caches.open(TTS_CACHE_NAME);
+        let changed=false;
+        for(const def of NEURAL_VOICES){
+          if(def.bundled||preparedNeural.has(def.id))continue;
+          try{
+            const hit=await cache.match(`${VOICE_BASE}${def.remoteBase}.onnx`);
+            if(hit){preparedNeural.add(def.id);changed=true;}
+          }catch{}
+        }
+        if(changed)emit({type:'catalog'});
+      }catch{}
+    })();
+  };
+  loadCachedVoices();
 
   const voiceRank=(voice:any)=>{
     const lang=String(voice.lang??'').toLowerCase();

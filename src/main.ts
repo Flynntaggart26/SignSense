@@ -214,6 +214,7 @@ const announceProgress=(key:string,percent:number|undefined,text:(value?:number)
   }
 };
 a11y.tts.subscribe(event=>{
+  if(event.type==='catalog'){refreshVoices();return;}
   if(event.type==='notice'){progressKey='';progressStep=-1;a11yStatus.textContent=event.message;return;}
   if(event.type==='done'){progressKey='';progressStep=-1;a11yStatus.textContent='Okuma tamamlandı.';return;}
   if(event.stage==='downloading'){

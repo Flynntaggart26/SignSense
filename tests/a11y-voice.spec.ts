@@ -53,6 +53,23 @@ test('auto-read is off by default and reads a newly opened PDF only after it is 
   expect(spoken).toContain('Before scan');
 });
 
+test('a voice cached before reload is shown as ready without another download',async({page})=>{
+  await page.addInitScript(stubSpeech);
+  await page.goto('./');
+  await page.evaluate(async()=>{
+    const cache=await caches.open('signsense-tts-v1');
+    await cache.put('https://huggingface.co/diffusionstudio/piper-voices/resolve/main/en/en_US/joe/medium/en_US-joe-medium.onnx',new Response(new Uint8Array([0])));
+  });
+  await page.reload();
+  await expect(page.locator('#reader .pdf-page[data-rendered=true]').first()).toBeVisible({timeout:20000});
+  await page.getByRole('button',{name:'Erişilebilirlik'}).click();
+  const option=page.locator('#a11y-voice-select option[value="neural:en_US-joe-medium"]');
+  await expect(option).toContainText('hazır');
+  await expect(option).not.toContainText('indirilir');
+  const thorsten=page.locator('#a11y-voice-select option[value="neural:de_DE-thorsten-medium"]');
+  await expect(thorsten).toContainText('indirilir');
+});
+
 test('persisted auto-read is restored and speaks the first page on startup with a system voice',async({page})=>{
   await page.addInitScript(stubSpeech);
   await page.addInitScript(()=>{

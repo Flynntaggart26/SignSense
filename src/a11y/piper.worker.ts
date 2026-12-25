@@ -1,6 +1,6 @@
 /// <reference lib="WebWorker" />
 import * as ort from 'onnxruntime-web/wasm';
-import {VOICE_BASE,findNeuralVoice,splitTextIntoChunks,type NeuralVoiceDefinition} from './voices';
+import {VOICE_BASE,TTS_CACHE_NAME,findNeuralVoice,splitTextIntoChunks,type NeuralVoiceDefinition} from './voices';
 
 type InMessage=
   |{type:'init';base:string}
@@ -13,7 +13,6 @@ type WorkerScope={
   onmessage:((event:MessageEvent<InMessage>)=>void)|null;
 };
 const scope=self as unknown as WorkerScope;
-const CACHE_NAME='signsense-tts-v1';
 const MODEL_NAMES=new Set(['.onnx','.json']);
 const modelPromises=new Map<string,Promise<ArrayBuffer>>();
 const configPromises=new Map<string,Promise<any>>();
@@ -73,7 +72,7 @@ const readWithProgress=async(response:Response,onProgress?:(loaded:number,total:
 const openCache=async():Promise<Cache|null>=>{
   try{
     if(typeof caches==='undefined')return null;
-    return await caches.open(CACHE_NAME);
+    return await caches.open(TTS_CACHE_NAME);
   }catch{return null;}
 };
 
