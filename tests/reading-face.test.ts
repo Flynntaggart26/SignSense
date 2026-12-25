@@ -75,4 +75,27 @@ it('defaults to nose-tip tracking, self-calibrates, and ignores the return motio
   expect(host.querySelector<HTMLVideoElement>('.motion-preview')!.hidden).toBe(true);
  }finally{api.stop();clock.mockRestore()}
 });
+it('turns the head sideways as a second axis with its own cooldown',async()=>{
+ const host=document.createElement('div'),go=vi.fn(),api=mountReadingFace(host,go);
+ const start=host.querySelector<HTMLButtonElement>('#motion-start')!;
+ let at=0;const clock=vi.spyOn(performance,'now').mockImplementation(()=>at);
+ const feed=(noseY:number,yaw:number,from:number,to:number)=>{for(let t=from;t<=to;t+=100){at=t;emit({at:t,yaw,pitch:null,gazeX:null,noseY})}};
+ try{
+  start.click();await Promise.resolve();
+  feed(.45,0,100,600);
+  expect(host.querySelector('[role=status]')!.textContent).toContain('Tracking your nose');
+  // Turning the head right fires next independently of the vertical axis.
+  feed(.45,-16,700,1400);
+  expect(go.mock.calls).toEqual([['next']]);
+  // The return turn during the cooldown is ignored, as is staying turned.
+  feed(.45,16,1500,4300);
+  expect(go.mock.calls).toEqual([['next']]);
+  feed(.45,16,4400,4800);
+  expect(go.mock.calls).toEqual([['next']]);
+  // Neutral rearms the gate; turning left now fires back.
+  feed(.45,0,4900,5400);
+  feed(.45,16,5500,6200);
+  expect(go.mock.calls).toEqual([['next'],['back']]);
+ }finally{api.stop();clock.mockRestore()}
+});
 

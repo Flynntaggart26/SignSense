@@ -1,5 +1,5 @@
 import {it,expect} from 'vitest';
-import {makeGate,threshold,NOSE_COOLDOWN_MS} from '../src/motionGate';
+import {makeGate,threshold,horizontalThreshold,NOSE_COOLDOWN_MS} from '../src/motionGate';
 it('R1 distinct units',()=>{
  for(const [p,t,g] of [['small',7,.06],['standard',12,.09],['large',18,.14]] as const){
   expect(threshold('tilt',p)).toBe(t);expect(threshold('gaze',p)).toBe(g);
@@ -7,6 +7,13 @@ it('R1 distinct units',()=>{
  expect(threshold('nose','small')).toBe(.02);
  expect(threshold('nose','standard')).toBe(.035);
  expect(threshold('nose','large')).toBe(.06);
+});
+it('horizontal thresholds are head turn degrees, gaze keeps its ratio',()=>{
+ for(const [p,t] of [['small',8],['standard',14],['large',22]] as const){
+  expect(horizontalThreshold('nose',p)).toBe(t);
+  expect(horizontalThreshold('tilt',p)).toBe(t);
+ }
+ expect(horizontalThreshold('gaze','standard')).toBe(.09);
 });
 it('R2 R3 one step per hold, then rearm',()=>{
  const gate=makeGate(12,700),step=gate.step;

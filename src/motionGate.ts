@@ -5,9 +5,17 @@ type Direction='next'|'back';
 
 export const NOSE_COOLDOWN_MS=3000;
 
+const limits={tilt:{small:7,standard:12,large:18},gaze:{small:.06,standard:.09,large:.14},nose:{small:.02,standard:.035,large:.06}};
+const turnLimits={small:8,standard:14,large:22};
+
 export function threshold(method:Method,profile:Profile):number {
-  const limits={tilt:{small:7,standard:12,large:18},gaze:{small:.06,standard:.09,large:.14},nose:{small:.02,standard:.035,large:.06}};
   return limits[method][profile];
+}
+
+// The horizontal axis: a sideways head turn (yaw, degrees) for the nose and
+// tilt methods; eye gaze keeps its own calibrated ratio.
+export function horizontalThreshold(method:Method,profile:Profile):number {
+  return method==='gaze'?limits.gaze[profile]:turnLimits[profile];
 }
 
 // A sustained movement produces one step. Returning to center arms the next step.

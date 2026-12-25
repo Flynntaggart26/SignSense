@@ -94,6 +94,45 @@ test('a calibrated tilt turns the PDF page and gaze can turn it back',async({pag
  await expect(current).toHaveAttribute('data-page','1');
 });
 
+test('a sideways head turn also turns the PDF page',async({page})=>{
+ await page.addInitScript(()=>{
+   const WorkerClass=window.Worker;
+   window.Worker=function(script:string|URL,options?:WorkerOptions){
+     if(!String(script).includes('face.worker.js'))return new WorkerClass(script,options);
+     const fake={
+       onmessage:null as null|((event:MessageEvent)=>void),terminate(){},
+       postMessage(message:{type:string,image?:ImageBitmap}){
+         message.image?.close();
+         const data=message.type==='init'?{type:'ready'}:{
+           type:'frame',yaw:Reflect.get(window,'headYaw')??0,pitch:0,gazeX:0,
+           noseY:Reflect.get(window,'nose')??.45,at:performance.now()
+         };
+         this.onmessage?.({data} as MessageEvent);
+       }
+     };
+     return fake as unknown as Worker;
+   } as typeof Worker;
+ });
+ await page.goto('./');
+ await page.locator('#pdf-file').setInputFiles('tests/mixed.pdf');
+ const current=page.locator('#reader [aria-current=true]');
+ await expect(current).toHaveAttribute('data-page','1',{timeout:20000});
+ await page.locator('#motion summary').click();
+ await page.locator('#motion-start').click();
+ const status=page.locator('#motion-body [role=status]');
+ await expect(status).toContainText('Tracking your nose',{timeout:10000});
+ // Nose down turns page 1 -> 2.
+ await page.evaluate(()=>Reflect.set(window,'nose',.5));
+ await expect(current).toHaveAttribute('data-page','2',{timeout:5000});
+ // A deliberate head turn to the right still works during the nose cooldown: page 2 -> 3.
+ await page.evaluate(()=>Reflect.set(window,'headYaw',-16));
+ await expect(current).toHaveAttribute('data-page','3',{timeout:5000});
+ // The return turn during the horizontal cooldown is ignored.
+ await page.evaluate(()=>Reflect.set(window,'headYaw',16));
+ await page.waitForTimeout(1200);
+ await expect(current).toHaveAttribute('data-page','3');
+});
+
 test('nose-tip tracking starts without manual calibration and waits out the return motion',async({page})=>{
  await page.addInitScript(()=>{
    const WorkerClass=window.Worker;
