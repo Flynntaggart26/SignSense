@@ -1,6 +1,7 @@
 import type {Bounds,Point} from './types';
 
 export type Tone={pan:number;hz:number;wave:OscillatorType};
+export type SoundStyle='soft'|'detailed';
 
 export function tone(bounds:Bounds,x:number,y:number|null):Tone|null {
  if(y===null||!Number.isFinite(x)||!Number.isFinite(y)||x<bounds.xMin||x>bounds.xMax||y<bounds.yMin||y>bounds.yMax||bounds.xMax<=bounds.xMin||bounds.yMax<=bounds.yMin)return null;
@@ -19,6 +20,9 @@ const CUE_PEAK=.45;
 // Cue bursts are shorter and softer than before.
 const CUE_SHORT_SECONDS=.06;
 const CUE_LONG_SECONDS=.1;
+// Soft style tames the bright square/sawtooth harmonics with a gentle lowpass.
+const SOFT_CUTOFF=3000;
+const SOFT_Q=.7;
 type CueVoice={oscillator:OscillatorNode;gain:GainNode};
 
 export function createEngine(){
@@ -28,7 +32,10 @@ export function createEngine(){
  let panner:StereoPannerNode|undefined;
  let toneOscillator:OscillatorNode|undefined;
  let toneVoice:GainNode|undefined;
+ let toneFilter:BiquadFilterNode|undefined;
  let toneWave:OscillatorType|undefined;
+ let toneStyle:SoundStyle|undefined;
+ let styleValue:SoundStyle='soft';
  let levelValue=.2;
  let muted=false;
  let toneActive=false;
@@ -40,28 +47,42 @@ export function createEngine(){
   node.linearRampToValueAtTime(value,now+duration);
  };
 
- const makeVoice=(wave:OscillatorType)=>{
+ const makeVoice=(wave:OscillatorType,force=false)=>{
   if(!context||!toneOutput)return;
-  if(toneOscillator&&toneVoice&&toneWave===wave)return;
+  if(toneOscillator&&toneVoice&&toneWave===wave&&toneStyle===styleValue&&!force)return;
   const now=context.currentTime;
   const oldOscillator=toneOscillator;
   const oldVoice=toneVoice;
+  const oldFilter=toneFilter;
   const oscillator=context.createOscillator();
   const voice=context.createGain();
   oscillator.type=wave;
   voice.gain.value=0;
   oscillator.connect(voice);
-  voice.connect(panner??toneOutput);
+  let filter:BiquadFilterNode|undefined;
+  const needsFilter=styleValue==='soft'&&(wave==='square'||wave==='sawtooth')&&typeof context.createBiquadFilter==='function';
+  if(needsFilter){
+   filter=context.createBiquadFilter();
+   filter.type='lowpass';
+   filter.frequency.value=SOFT_CUTOFF;
+   filter.Q.value=SOFT_Q;
+   voice.connect(filter);
+   filter.connect(panner??toneOutput);
+  }else{
+   voice.connect(panner??toneOutput);
+  }
   oscillator.start(now);
   ramp(voice.gain,1,now);
   if(oldOscillator&&oldVoice){
    ramp(oldVoice.gain,0,now);
    oldOscillator.stop(now+FADE_SECONDS+.002);
-   oldOscillator.onended=()=>{oldOscillator.disconnect();oldVoice.disconnect()};
+   oldOscillator.onended=()=>{oldOscillator.disconnect();oldVoice.disconnect();oldFilter?.disconnect()};
   }
   toneOscillator=oscillator;
   toneVoice=voice;
+  toneFilter=filter;
   toneWave=wave;
+  toneStyle=styleValue;
  };
 
  const stopTone=()=>{
@@ -70,12 +91,14 @@ export function createEngine(){
   if(toneVoice&&toneOscillator){
    ramp(toneVoice.gain,0,now);
    toneOscillator.stop(now+FADE_SECONDS+.002);
-   const oscillator=toneOscillator,voice=toneVoice;
-   oscillator.onended=()=>{oscillator.disconnect();voice.disconnect()};
+   const oscillator=toneOscillator,voice=toneVoice,filter=toneFilter;
+   oscillator.onended=()=>{oscillator.disconnect();voice.disconnect();filter?.disconnect()};
   }
   toneOscillator=undefined;
   toneVoice=undefined;
+  toneFilter=undefined;
   toneWave=undefined;
+  toneStyle=undefined;
  };
 
  const stopCues=()=>{
@@ -145,6 +168,10 @@ export function createEngine(){
   unlock,
   update,
   cue,
+  style(value:SoundStyle){
+   styleValue=value==='detailed'?'detailed':'soft';
+   if(context&&toneOscillator&&toneWave)makeVoice(toneWave,true);
+  },
   level(value:number){
    levelValue=Math.max(0,Math.min(1,value));
    if(!context)return;

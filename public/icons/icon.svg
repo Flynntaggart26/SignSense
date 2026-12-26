@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="SignSense">
+  <rect width="64" height="64" rx="14" fill="#0b1220"/>
+  <g fill="none" stroke="#7ee8c0" stroke-width="5" stroke-linecap="round">
+    <path d="M14 30v4"/>
+    <path d="M23 22v20"/>
+    <path d="M32 15v34"/>
+    <path d="M41 24v16"/>
+    <path d="M50 28v8"/>
+  </g>
+  <circle cx="49" cy="18" r="5" fill="#f2c45a"/>
+</svg>

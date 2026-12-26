@@ -12,6 +12,8 @@ describe('graph audio',()=>{
   expect(tone(b,2,1)?.hz).toBe(880);
   for(const y of [null,NaN,Infinity,2]) expect(tone(b,0,y)).toBeNull();
   expect(sweepX(b,1750)).toBe(0); expect(sweepX(b,3500)).toBe(2);
+  expect(sweepX(b,1000,2000)).toBe(0); expect(sweepX(b,2000,2000)).toBe(2);
+  expect(sweepX(b,2500,5000)).toBe(0); expect(sweepX(b,5000,5000)).toBe(2);
   const gate=cueGate(), p=[{kind:'root' as const,curve:'f' as const,x:0,y:0}];
   gate(p,-1,4); expect(gate(p,.1,4)).toHaveLength(1); expect(gate(p,.1,4)).toHaveLength(0);
  });
@@ -23,7 +25,10 @@ describe('graph audio',()=>{
  it('playback cancels pending frames and lands at the final bound',()=>{
   let cb:FrameRequestCallback|undefined,cancelled:number|undefined;const step=vi.fn();vi.spyOn(performance,'now').mockReturnValue(0);
   vi.stubGlobal('requestAnimationFrame',(f:FrameRequestCallback)=>{cb=f;return 7});vi.stubGlobal('cancelAnimationFrame',(id:number)=>{cancelled=id});
-  const p=createPlayback(step),b={xMin:-2,xMax:2,yMin:-1,yMax:1};p.play(b);expect(p.active()).toBe(true);cb?.(1750);expect(step).toHaveBeenLastCalledWith(0,false);cb?.(3500);expect(step).toHaveBeenLastCalledWith(2,true);expect(p.active()).toBe(false);p.play(b);p.stop();expect(cancelled).toBe(7);expect(p.active()).toBe(false);
+  const p=createPlayback(step),b={xMin:-2,xMax:2,yMin:-1,yMax:1};p.play(b);expect(p.active()).toBe(true);cb?.(1750);expect(step).toHaveBeenLastCalledWith(0,false);cb?.(3500);expect(step).toHaveBeenLastCalledWith(2,true);expect(p.active()).toBe(false);
+  p.play(b,5000);cb?.(2500);expect(step).toHaveBeenLastCalledWith(0,false);cb?.(5000);expect(step).toHaveBeenLastCalledWith(2,true);expect(p.active()).toBe(false);
+  p.play(b,2000);cb?.(1000);expect(step).toHaveBeenLastCalledWith(0,false);cb?.(2000);expect(step).toHaveBeenLastCalledWith(2,true);
+  p.play(b);p.stop();expect(cancelled).toBe(7);expect(p.active()).toBe(false);
   vi.unstubAllGlobals();
  });
  it('only vibrates for graph cues when the opt-in is enabled',()=>{
@@ -69,6 +74,50 @@ describe('graph audio',()=>{
   expect(chord.map(osc=>osc.frequency.value)).toEqual([440,550,660]);
   engine.mute(true);expect(cueGain.gain.value).toBe(0);await engine.dispose();vi.unstubAllGlobals();
  });
+});
+it('applies a soft lowpass to harsh waves only in soft style',async()=>{
+ class Param {
+  value=0;
+  cancelScheduledValues(_time:number){}
+  setValueAtTime(value:number,_time:number){this.value=value}
+  linearRampToValueAtTime(value:number,_time:number){this.value=value}
+  setTargetAtTime(value:number,_time:number,_constant:number){this.value=value}
+ }
+ class Gain {
+  gain=new Param();connect(target:unknown){return target}disconnect(){}
+ }
+ class Filter {
+  type:BiquadFilterType='lowpass';frequency=new Param();Q=new Param();
+  connect(target:unknown){return target}disconnect(){}
+ }
+ class Oscillator {
+  frequency=new Param();type:OscillatorType='sine';onended:(()=>void)|null=null;
+  connect(target:unknown){return target}start(){}stop(){}disconnect(){}
+ }
+ class FakeContext {
+  state='running';currentTime=2;destination={};filters:Filter[]=[];
+  createGain(){return new Gain() as unknown as GainNode}
+  createOscillator(){return new Oscillator() as unknown as OscillatorNode}
+  createBiquadFilter(){const node=new Filter();this.filters.push(node);return node as unknown as BiquadFilterNode}
+  createStereoPanner(){return {pan:new Param(),connect:(target:unknown)=>target,disconnect(){}} as unknown as StereoPannerNode}
+  async resume(){}async close(){this.state='closed'}
+ }
+ const contexts:FakeContext[]=[];
+ vi.stubGlobal('AudioContext',class extends FakeContext{constructor(){super();contexts.push(this)}});
+ const engine=createEngine();await engine.unlock();const ctx=contexts[0];
+ engine.update({pan:0,hz:440,wave:'square'});
+ expect(ctx.filters).toHaveLength(1);
+ expect(ctx.filters[0].type).toBe('lowpass');
+ expect(ctx.filters[0].frequency.value).toBe(3000);
+ expect(ctx.filters[0].Q.value).toBeCloseTo(.7);
+ engine.style('detailed');
+ engine.update({pan:0,hz:440,wave:'sawtooth'});
+ expect(ctx.filters).toHaveLength(1);
+ engine.style('soft');
+ expect(ctx.filters).toHaveLength(2);
+ engine.update({pan:0,hz:440,wave:'sine'});
+ expect(ctx.filters).toHaveLength(2);
+ await engine.dispose();vi.unstubAllGlobals();
 });
 
 it('keeps both vertex and root cues on a skipped playback frame',()=>{

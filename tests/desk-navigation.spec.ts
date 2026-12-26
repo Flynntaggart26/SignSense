@@ -48,6 +48,7 @@ test('motion controls and accessibility panel fit narrow screens and have access
  const panel=page.locator('.a11y-panel');
  await page.locator('.access-open').click();
  await expect(panel).toBeVisible();
+ await panel.locator('#a11y-ui-lang').selectOption('tr');
  await expect(panel.getByRole('button',{name:'PDF sayfasını oku'})).toBeVisible();
  await expect(panel.locator('button')).toHaveCount(5);
  for(const button of await panel.locator('button').all()){

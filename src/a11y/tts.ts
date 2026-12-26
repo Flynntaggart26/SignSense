@@ -1,5 +1,6 @@
 import {NEURAL_VOICES,VOICE_BASE,TTS_CACHE_NAME,findNeuralVoice,type NeuralVoiceDefinition} from './voices';
 import {canUseNeural,createPiperClient,type PiperClient,type PiperProgress,type PiperStage} from './piper-client';
+import {t} from '../ui/strings';
 
 export type TtsState='idle'|'speaking'|'paused'|'error';
 export type TtsVoice={
@@ -16,8 +17,9 @@ export type TtsVoice={
 };
 export type TtsProgressEvent={
   type:'progress';
+  owner?:number;
+  voiceKey?:string;
   voiceId:string;
-  voiceKey:string;
   voiceName:string;
   stage:PiperStage;
   loaded?:number;
@@ -27,12 +29,25 @@ export type TtsProgressEvent={
   chunk?:number;
   chunks?:number;
 };
-export type TtsNoticeEvent={type:'notice';message:string};
-export type TtsDoneEvent={type:'done';voiceName:string};
+export type TtsNoticeEvent={type:'notice';message:string;owner?:number;voiceKey?:string};
+export type TtsDoneEvent={type:'done';voiceName:string;owner?:number;voiceKey?:string};
+export type TtsCancelEvent={type:'cancel';owner?:number;voiceKey?:string};
 export type TtsCatalogEvent={type:'catalog'};
-export type TtsEvent=TtsProgressEvent|TtsNoticeEvent|TtsDoneEvent|TtsCatalogEvent;
+export type TtsEvent=TtsProgressEvent|TtsNoticeEvent|TtsDoneEvent|TtsCatalogEvent|TtsCancelEvent;
+
+export type TtsSpeakOptions={rate?:number;volume?:number;onEnd?:()=>void};
+export type TtsHandle={id:number;voiceKey:string;cancel:()=>void};
 
 type TtsOptions={onEvent?:(event:TtsEvent)=>void};
+
+type SpeechRequest={
+  text:string;
+  voiceKey?:string;
+  rate?:number;
+  volume?:number;
+  onEnd?:()=>void;
+  owner?:number;
+};
 
 type NeuralSession={
   voice:NeuralVoiceDefinition;
@@ -47,6 +62,18 @@ type NeuralSession={
   source?:AudioBufferSourceNode;
   context:AudioContext;
   handle?:{cancel:()=>void};
+  rate:number;
+  volume:number;
+  owner?:number;
+};
+
+const clampRate=(rate?:number)=>{
+  if(rate===undefined||!Number.isFinite(rate))return 1;
+  return Math.max(0.5,Math.min(2,rate));
+};
+const clampVolume=(volume?:number)=>{
+  if(volume===undefined||!Number.isFinite(volume))return 1;
+  return Math.max(0,Math.min(1,volume));
 };
 
 export function mountTts(options:TtsOptions={}){
@@ -56,11 +83,16 @@ export function mountTts(options:TtsOptions={}){
   const neuralAvailable=!!piper;
   let utterance:any|null=null;
   let state:TtsState='idle';
-  let pendingText='';
+  // Text and callbacks of the current system utterance. Kept so pausing before
+  // playback starts, or falling back from neural, can resume the same request.
+  let pending:SpeechRequest|undefined;
   let systemSupported=false;
   let selectedVoiceName:string|null=neuralAvailable?NEURAL_VOICES[0].key:null;
   let voices:any[]=[];
   let active:NeuralSession|null=null;
+  let activeOwner:number|undefined;
+  let activeVoiceKey:string|undefined;
+  let ownerSeq=0;
   let audioContext:AudioContext|null=null;
   const preparedNeural=new Set<string>();
   const preparations=new Map<string,Promise<boolean>>();
@@ -89,7 +121,7 @@ export function mountTts(options:TtsOptions={}){
       try{listener(event);}catch{}
     }
   };
-  const notice=(message:string)=>{emit({type:'notice',message});};
+  const notice=(message:string,owner?:number,voiceKey?:string)=>{emit({type:'notice',message,owner,voiceKey});};
 
   // Remote voices downloaded before a reload are already in Cache Storage;
   // mark them ready so the library does not ask to download them again.
@@ -124,29 +156,34 @@ export function mountTts(options:TtsOptions={}){
 
   const sortedSystemVoices=()=>[...voices].sort((a,b)=>voiceRank(a)-voiceRank(b));
 
-  const pickSystemVoice=()=>{
+  const pickSystemVoice=(voiceKey?:string)=>{
     if(!voices.length)return undefined;
-    if(selectedVoiceName){
-      const key=selectedVoiceName.startsWith('system:')?selectedVoiceName.slice(7):selectedVoiceName;
-      const chosen=voices.find(voice=>voice.name===key||voice.voiceURI===key);
+    const key=voiceKey??selectedVoiceName;
+    if(key){
+      const name=key.startsWith('system:')?key.slice(7):key;
+      const chosen=voices.find(voice=>voice.name===name||voice.voiceURI===name);
       if(chosen)return chosen;
     }
     return sortedSystemVoices()[0];
   };
 
-  const selectedNeuralVoice=():NeuralVoiceDefinition|undefined=>{
+  // voiceKey === undefined selects the shared default voice; a concrete key is
+  // used by scoped callers (for example the graph panel) without changing it.
+  const pickNeuralVoice=(voiceKey?:string):NeuralVoiceDefinition|undefined=>{
     if(!neuralAvailable)return undefined;
-    if(!selectedVoiceName)return NEURAL_VOICES[0];
-    if(!selectedVoiceName.startsWith('neural:'))return undefined;
-    return findNeuralVoice(selectedVoiceName);
+    const key=voiceKey===undefined?selectedVoiceName:voiceKey;
+    if(!key)return voiceKey===undefined?NEURAL_VOICES[0]:undefined;
+    if(!key.startsWith('neural:'))return undefined;
+    return findNeuralVoice(key);
   };
 
-  const emitProgress=(def:NeuralVoiceDefinition,progress:PiperProgress)=>{
+  const emitProgress=(def:NeuralVoiceDefinition,progress:PiperProgress,owner?:number)=>{
     if(progress.stage==='ready')preparedNeural.add(def.id);
     emit({
       type:'progress',
-      voiceId:def.id,
+      owner,
       voiceKey:def.key,
+      voiceId:def.id,
       voiceName:def.name,
       stage:progress.stage,
       loaded:progress.loaded,
@@ -169,29 +206,31 @@ export function mountTts(options:TtsOptions={}){
     }catch{return null;}
   };
 
-  const speakSystem=(text:string,onEnd?:()=>void)=>{
+  const speakSystem=(request:SpeechRequest)=>{
     if(!synth||!systemSupported){setState('error');return;}
     try{synth.cancel();}catch{}
-    pendingText=text;
+    pending=request;
+    const text=request.text;
     utterance=new Utterance(text);
-    utterance.lang='tr-TR';
-    utterance.rate=1;
+    utterance.lang='en-US';
+    utterance.rate=clampRate(request.rate);
     utterance.pitch=1;
-    utterance.volume=1;
-    const voice=pickSystemVoice();
+    utterance.volume=clampVolume(request.volume);
+    const voice=pickSystemVoice(request.voiceKey);
     if(voice){utterance.voice=voice;utterance.lang=voice.lang;}
     const current=utterance;
     current.onstart=()=>{if(utterance===current)setState('speaking');};
     current.onend=()=>{
       if(utterance!==current)return;
+      const finished=pending;
       setState('idle');
       utterance=null;
-      pendingText='';
-      emit({type:'done',voiceName:String(voice?.name??'Sistem sesi')});
-      onEnd?.();
+      pending=undefined;
+      emit({type:'done',voiceName:String(voice?.name??'System voice'),owner:request.owner,voiceKey:request.voiceKey});
+      finished?.onEnd?.();
     };
-    current.onerror=()=>{if(utterance===current){setState('error');utterance=null;}};
-    try{synth.speak(utterance);setState('speaking');}catch{setState('error');utterance=null;}
+    current.onerror=()=>{if(utterance===current){setState('error');utterance=null;pending=undefined;}};
+    try{synth.speak(utterance);setState('speaking');}catch{setState('error');utterance=null;pending=undefined;}
   };
 
   const fallbackFromNeural=(session:NeuralSession,error?:Error)=>{
@@ -200,11 +239,11 @@ export function mountTts(options:TtsOptions={}){
     try{session.source?.stop();}catch{}
     const reason=error?.message?`: ${error.message}`:'';
     if(systemSupported){
-      notice(`${session.voice.name} nöral sesi kullanılamadı${reason}. Sistem sesiyle okunuyor.`);
+      notice(t(`${session.voice.name} neural voice could not be used${reason}. Reading with the system voice.`,`${session.voice.name} nöral sesi kullanılamadı${reason}. Sistem sesiyle okunuyor.`),session.owner,session.voice.key);
       if(session.context.state==='suspended')void session.context.resume().catch(()=>{});
-      speakSystem(session.text,session.onEnd);
+      speakSystem({text:session.text,onEnd:session.onEnd,rate:session.rate,volume:session.volume,owner:session.owner,voiceKey:undefined});
     }else{
-      notice(`${session.voice.name} nöral sesi kullanılamadı${reason}.`);
+      notice(t(`${session.voice.name} neural voice could not be used${reason}.`,`${session.voice.name} nöral sesi kullanılamadı${reason}.`),session.owner,session.voice.key);
       setState('error');
     }
   };
@@ -217,24 +256,25 @@ export function mountTts(options:TtsOptions={}){
       if(context.state==='suspended'){
         await Promise.race([
           context.resume(),
-          new Promise<never>((_,reject)=>setTimeout(()=>reject(new Error('tarayıcı sesi başlatmayı engelledi')),700)),
+          new Promise<never>((_,reject)=>setTimeout(()=>reject(new Error(t('the browser blocked audio start','tarayıcı sesi başlatmayı engelledi'))),700)),
         ]);
       }
-      if(context.state!=='running')throw new Error('tarayıcı sesi başlatmayı engelledi');
+      if(context.state!=='running')throw new Error(t('the browser blocked audio start','tarayıcı sesi başlatmayı engelledi'));
       if(active!==session||session.cancelled||session.paused){session.starting=false;return;}
       const buffer=context.createBuffer(1,session.pcm.length,session.sampleRate||22050);
       buffer.copyToChannel(new Float32Array(session.pcm),0);
       const source=context.createBufferSource();
       source.buffer=buffer;
-      source.connect(context.destination);
+      if(source.playbackRate)source.playbackRate.value=session.rate;
+      if('destination' in context&&context.destination)source.connect(context.destination);
       source.onended=()=>{
         if(active!==session)return;
         session.source=undefined;
         active=null;
         if(session.cancelled)return;
         setState('idle');
-        pendingText='';
-        emit({type:'done',voiceName:session.voice.name});
+        pending=undefined;
+        emit({type:'done',voiceName:session.voice.name,owner:session.owner,voiceKey:session.voice.key});
         session.onEnd?.();
       };
       session.source=source;
@@ -242,8 +282,9 @@ export function mountTts(options:TtsOptions={}){
       source.start();
       emit({
         type:'progress',
-        voiceId:session.voice.id,
+        owner:session.owner,
         voiceKey:session.voice.key,
+        voiceId:session.voice.id,
         voiceName:session.voice.name,
         stage:'playing',
       });
@@ -254,13 +295,13 @@ export function mountTts(options:TtsOptions={}){
     }
   };
 
-  const startNeural=(def:NeuralVoiceDefinition,text:string,onEnd?:()=>void)=>{
-    if(!piper){speakSystem(text,onEnd);return;}
+  const startNeural=(def:NeuralVoiceDefinition,request:SpeechRequest)=>{
+    if(!piper){speakSystem({...request,voiceKey:undefined});return;}
     const context=getAudioContext();
     if(!context){
       if(systemSupported){
-        notice(`${def.name} nöral sesi bu tarayıcıda başlatılamadı. Sistem sesiyle okunuyor.`);
-        speakSystem(text,onEnd);
+        notice(t(`${def.name} neural voice could not start in this browser. Reading with the system voice.`,`${def.name} nöral sesi bu tarayıcıda başlatılamadı. Sistem sesiyle okunuyor.`),request.owner,def.key);
+        speakSystem({...request,voiceKey:undefined});
       }else{
         setState('error');
       }
@@ -271,18 +312,21 @@ export function mountTts(options:TtsOptions={}){
     if(context.state==='suspended')void context.resume().catch(()=>{});
     const session:NeuralSession={
       voice:def,
-      text,
-      onEnd,
+      text:request.text,
+      onEnd:request.onEnd,
       cancelled:false,
       paused:false,
       ready:false,
       starting:false,
       context,
+      rate:clampRate(request.rate),
+      volume:clampVolume(request.volume),
+      owner:request.owner,
     };
     active=session;
     setState('speaking');
-    const handle=piper.synthesize(text,def.id,progress=>{
-      if(active===session&&!session.cancelled)emitProgress(def,progress);
+    const handle=piper.synthesize(request.text,def.id,progress=>{
+      if(active===session&&!session.cancelled)emitProgress(def,progress,session.owner);
     });
     session.handle=handle;
     handle.promise.then(result=>{
@@ -298,18 +342,28 @@ export function mountTts(options:TtsOptions={}){
     });
   };
 
-  const speak=(text:string,onEnd?:()=>void)=>{
-    stop();
-    const neural=selectedNeuralVoice();
+  const startSpeech=(request:SpeechRequest)=>{
+    activeOwner=request.owner;
+    activeVoiceKey=request.voiceKey;
+    const neural=pickNeuralVoice(request.voiceKey);
     if(neural&&piper){
-      startNeural(neural,text,onEnd);
+      startNeural(neural,request);
       return;
     }
-    if(systemSupported){speakSystem(text,onEnd);return;}
+    if(request.voiceKey?.startsWith('neural:')&&!neuralAvailable&&systemSupported){
+      const def=findNeuralVoice(request.voiceKey);
+      notice(t(`${def?.name??'The selected'} neural voice is unavailable in this browser. Reading with the system voice.`,`${def?.name??'Seçilen'} nöral sesi bu tarayıcıda kullanılamıyor. Sistem sesiyle okunuyor.`),request.owner,request.voiceKey);
+      speakSystem({...request,voiceKey:undefined});
+      return;
+    }
+    if(systemSupported){speakSystem(request);return;}
     setState('error');
   };
 
   const stop=()=>{
+    const wasActive=!!active||!!utterance||!!pending||state==='speaking'||state==='paused';
+    const previousOwner=activeOwner;
+    const previousVoiceKey=activeVoiceKey;
     if(active){
       const session=active;
       active=null;
@@ -322,8 +376,27 @@ export function mountTts(options:TtsOptions={}){
     }
     if(synth){try{synth.cancel();}catch{}}
     utterance=null;
-    pendingText='';
+    pending=undefined;
+    activeOwner=undefined;
+    activeVoiceKey=undefined;
     setState('idle');
+    if(wasActive)emit({type:'cancel',owner:previousOwner,voiceKey:previousVoiceKey});
+  };
+
+  const speak=(text:string,onEnd?:()=>void):TtsHandle=>{
+    stop();
+    const owner=++ownerSeq;
+    const voiceKey=selectedVoiceName??undefined;
+    startSpeech({text,onEnd,owner,voiceKey,rate:1,volume:1});
+    return {id:owner,voiceKey:voiceKey??'auto',cancel:()=>{if(activeOwner===owner&&(state==='speaking'||state==='paused'))stop();}};
+  };
+
+  // Speak with a specific voice without changing the shared default voice.
+  const speakScoped=(voiceKey:string,text:string,options:TtsSpeakOptions={}):TtsHandle=>{
+    stop();
+    const owner=++ownerSeq;
+    startSpeech({text,voiceKey,onEnd:options.onEnd,owner,rate:options.rate,volume:options.volume});
+    return {id:owner,voiceKey,cancel:()=>{if(activeOwner===owner&&(state==='speaking'||state==='paused'))stop();}};
   };
 
   const pause=()=>{
@@ -352,8 +425,8 @@ export function mountTts(options:TtsOptions={}){
       return;
     }
     if(!synth)return;
-    if(pendingText&&!utterance){
-      speakSystem(pendingText);
+    if(pending&&!utterance){
+      speakSystem(pending);
       return;
     }
     try{synth.resume();}catch{return;}
@@ -379,7 +452,7 @@ export function mountTts(options:TtsOptions={}){
       local:!!voice.localService,
       kind:'system',
       label:String(voice.name),
-      description:'Tarayıcı sesi',
+      description:t('Browser voice','Tarayıcı sesi'),
     }));
     return [...neural,...system];
   };
@@ -398,8 +471,8 @@ export function mountTts(options:TtsOptions={}){
         return ok;
       })
       .catch(error=>{
-        const message=error instanceof Error?error.message:'bilinmeyen hata';
-        notice(`${def.name} indirilemedi: ${message}`);
+        const message=error instanceof Error?error.message:t('unknown error','bilinmeyen hata');
+        notice(t(`${def.name} could not be downloaded: ${message}`,`${def.name} indirilemedi: ${message}`));
         return false;
       })
       .finally(()=>{preparations.delete(def.id);});
@@ -414,13 +487,17 @@ export function mountTts(options:TtsOptions={}){
 
   return {
     speak,
+    speakScoped,
     stop,
     pause,
     resume,
     state:()=>state,
+    active:()=>activeOwner===undefined?undefined:{id:activeOwner,voiceKey:activeVoiceKey},
     supported:()=>neuralAvailable||systemSupported,
+    neuralSupported:()=>neuralAvailable,
     getVoices,
     selectVoice,
+    selectedVoice:()=>selectedVoiceName??'',
     prepareVoice,
     subscribe,
   };

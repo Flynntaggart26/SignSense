@@ -1,4 +1,5 @@
 import {announce} from './actions';
+import {t,onUiLangChange} from './ui/strings';
 export type Passage={id:string,page:number,text:string,scan:boolean};
 export type Reader={current:()=>Passage|null,go:(id:string)=>boolean,move:(delta:1|-1)=>void,view:(mode:'original'|'reading')=>void,replace:(file:File|string)=>Promise<boolean>};
 export function mountReader(host:HTMLElement,replace:(file:File|string)=>Promise<boolean>=async()=>false):Reader {
@@ -17,13 +18,22 @@ export function mountReader(host:HTMLElement,replace:(file:File|string)=>Promise
     if(rect.top<viewport.top)host.scrollTop+=rect.top-viewport.top;
     else if(rect.bottom>viewport.bottom)host.scrollTop+=rect.bottom-viewport.bottom;
   }
-  if(!narrating)announce(root,`Page ${el.dataset.page}. ${scan?'Scanned image. Text extraction and highlighting unavailable.':el.textContent??''}`);
+  if(!narrating)announce(root,t(`Page ${el.dataset.page}. ${scan?'Scanned image. Text extraction and highlighting unavailable.':el.textContent??''}`,`Sayfa ${el.dataset.page}. ${scan?'Taranmış görüntü. Metin çıkarımı ve işaretleme kullanılamaz.':el.textContent??''}`));
   return true;
  };
  host.addEventListener('narrate-passage',event=>go((event as CustomEvent<string>).detail,true));
  const view=(mode:'original'|'reading')=>{host.classList.toggle('reading-view',mode==='reading');const el=selected();if(el)go(el.dataset.passage!);};
- const controls=document.createElement('div');controls.className='reader-controls';controls.innerHTML='<button type="button" id="original-view" data-action="original-view">Original view</button><button type="button" id="reading-view" data-action="reading-view">Reading view</button><label>Text size <select><option value="100">100%</option><option value="125">125%</option><option value="150">150%</option><option value="200">200%</option></select></label><label>Line spacing <select><option value="1.5">1.5</option><option value="2">2</option></select></label>';
+ const controls=document.createElement('div');controls.className='reader-controls';controls.innerHTML='<button type="button" id="original-view" data-action="original-view">Original view</button><button type="button" id="reading-view" data-action="reading-view">Reading view</button><label><span>Text size</span> <select><option value="100">100%</option><option value="125">125%</option><option value="150">150%</option><option value="200">200%</option></select></label><label><span>Line spacing</span> <select><option value="1.5">1.5</option><option value="2">2</option></select></label>';
  host.before(controls);
+ const localize=()=>{
+   controls.querySelector('#original-view')!.textContent=t('Original view','Orijinal görünüm');
+   controls.querySelector('#reading-view')!.textContent=t('Reading view','Okuma görünümü');
+   const labels=controls.querySelectorAll('label > span');
+   if(labels[0])labels[0].textContent=t('Text size','Metin boyutu');
+   if(labels[1])labels[1].textContent=t('Line spacing','Satır aralığı');
+ };
+ onUiLangChange(localize);
+ localize();
  const buttons=controls.querySelectorAll('button');buttons[0].onclick=()=>view('original');buttons[1].onclick=()=>view('reading');
  const selects=controls.querySelectorAll('select');selects[0].onchange=()=>{host.style.setProperty('--reading-size',`${Number(selects[0].value)/100}rem`);selected()?.scrollIntoView({block:'nearest',behavior:'instant'});};selects[1].onchange=()=>{host.style.setProperty('--reading-spacing',selects[1].value);selected()?.scrollIntoView({block:'nearest',behavior:'instant'});};
  return {go,view,replace,current:()=>{const el=selected();return el?{id:el.dataset.passage!,page:Number(el.dataset.page),text:el.textContent??'',scan:el.dataset.scan==='true'}:null;},move:delta=>{

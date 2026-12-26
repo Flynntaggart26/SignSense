@@ -12,8 +12,10 @@ test('local read aloud filters cloud voices and stops when switching modes',asyn
  await page.goto('./');
  await expect(page.locator('#reader [data-passage]').first()).toBeAttached({timeout:20000});
  await page.locator('#read-aloud').click({timeout:4000});
- await expect(page.locator('#voice-list option')).toHaveCount(1);
  await expect(page.locator('#voice-list')).toContainText('Zira');
+ await expect(page.locator('#voice-list')).not.toContainText('Remote');
+ await expect(page.locator('#voice-list optgroup[label="Browser voices"] option')).toHaveCount(1);
+ await expect(page.locator('#voice-list optgroup[label="Turkish neural voices"] option')).toHaveCount(2);
  await page.locator('#voice-play').click();
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'spoken'))).toBeTruthy();
  await page.locator('#voice-pause').click();await expect(page.locator('#voice-pause')).toHaveText('Resume');

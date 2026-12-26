@@ -1,0 +1,36 @@
+import {test,expect} from '@playwright/test';
+
+test('Turkish interface localizes study controls, reader and status and persists across reload',async({page})=>{
+  await page.goto('./');
+  await expect(page.locator('#reader [data-passage]').first()).toBeAttached({timeout:20000});
+  await page.getByRole('button',{name:'Accessibility'}).click();
+  await page.locator('#a11y-ui-lang').selectOption('tr');
+  await expect(page.locator('html')).toHaveAttribute('lang','tr');
+  await expect(page).toHaveTitle('SignSense - Çalışma');
+  await expect(page.getByRole('button',{name:'Kartlar',exact:true})).toBeVisible();
+  await expect(page.locator('#saved-passages')).toHaveText('İşaretli pasajlar');
+  await expect(page.locator('#paste-text')).toHaveText('Metin yapıştır');
+  await expect(page.locator('#original-view')).toHaveText('Orijinal görünüm');
+  await expect(page.locator('#reading-view')).toHaveText('Okuma görünümü');
+  await expect(page.locator('#find-handout-prev')).toHaveText('Önceki');
+  await expect(page.locator('#find-handout-next')).toHaveText('Sonraki');
+  await expect(page.locator('#snapshot-export')).toHaveText('Oturumu dışa aktar');
+  await expect(page.locator('#next')).toContainText('İleri');
+  await expect(page.locator('#mark')).toContainText('Pasajı işaretle');
+  await page.locator('#reader [data-passage]').first().click();
+  await expect(page.locator('#study-status')).toContainText('Sayfa 1.');
+  await page.locator('#saved-passages').click();
+  await expect(page.locator('#saved-heading')).toHaveText('İşaretli pasajlar');
+  await expect(page.locator('#saved-filter').locator('xpath=..')).toContainText('İşaretli pasajlarda bul');
+  await page.locator('#reader [data-passage]').first().click();
+  await page.locator('#mark').click();
+  await expect(page.locator('#saved-list')).toContainText('İşaretli öğe 1');
+  await expect(page.locator('#saved-list')).toContainText('Pasaja dön');
+  await expect(page.locator('#saved-list')).toContainText('Kart oluştur');
+  await page.reload();
+  await expect(page.locator('#reader [data-passage]').first()).toBeAttached({timeout:20000});
+  await expect(page.locator('html')).toHaveAttribute('lang','tr');
+  await expect(page.locator('.access-open')).toHaveText('Erişilebilirlik');
+  await expect(page.locator('#saved-passages')).toHaveText('İşaretli pasajlar');
+  await expect(page).toHaveTitle('SignSense - Çalışma');
+});

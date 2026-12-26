@@ -6,7 +6,7 @@
     "dev": "vite",
     "preview": "vite preview",
     "test": "vitest run --config vitest.config.ts",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/build-sw.mjs",
     "prepare:vision": "node scripts/assets.mjs",
     "prepare:tts": "node scripts/prepare-tts.mjs"
   },

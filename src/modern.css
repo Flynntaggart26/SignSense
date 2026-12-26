@@ -558,3 +558,34 @@ body{
   background-color:rgba(255,255,255,.02);background-image:none;border-color:#1f2937;color:#5e6d82;
   box-shadow:none;transform:none;cursor:not-allowed;
 }
+
+/* Offline update prompt shown only when a new service worker is waiting. */
+#app .offline-update{display:inline-flex;align-items:center;min-height:34px;padding:0 12px;border:1px solid #335950;border-radius:999px;background:#1d3632;color:var(--mint,#7ee8c0);font:600 12px/1.2 inherit;cursor:pointer}
+#app .offline-update[hidden]{display:none}
+#app .offline-update:hover{background:#254641}
+
+
+/* Session snapshot, handout/card search and shared highlight marks. */
+#app .passage-tools .handout-find{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+#app .passage-tools .handout-find label,#app #saved-panel label,#app #cards .card-find{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted,#486073)}
+#app .passage-tools .snapshot-import{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+#app .passage-tools .snapshot-import input{max-width:180px}
+#app mark.search-hit,#app mark.saved-hit{background:#ffe89a;color:#1b2a3a;border-radius:3px;padding:0 1px}
+#app .find-current button{outline:2px solid var(--forest,#1f7a5c)}
+#app #cards .card-find{margin-bottom:10px}
+#app .transcript-search .cue-text{display:inline}
+
+
+/* Sidebar session tools: snapshot export/import and handout search. */
+#app .sidebar .session-tools{display:grid;gap:8px;padding:12px;margin-top:10px;background:#0e1523;border:1px solid var(--line);border-radius:var(--r-lg)}
+#app .session-tools .eyebrow{margin:0}
+#app .session-tools button{min-height:34px;padding:6px 10px;border-radius:10px;border:1px solid #2a3850;background:transparent;color:#d6e0ef;font-size:13px}
+#app .session-tools button:hover{background:rgba(255,255,255,.05)}
+#app .session-tools .handout-find{display:grid;gap:6px;min-width:0}
+#app .session-tools .handout-find label{display:grid;gap:4px;font-size:13px;color:#aebdd0}
+#app .session-tools input{min-width:0;width:100%;background:#0a111d;color:#eef3fb;border:1px solid #2a3850;border-radius:8px;padding:6px 8px}
+#app .session-tools .find-row{display:flex;gap:6px;flex-wrap:wrap}
+#app .session-tools .snapshot-import{display:grid;gap:4px;font-size:13px;min-width:0;color:#aebdd0}
+#app .session-tools .snapshot-import input{max-width:100%;padding:4px}
+#app .session-tools #snapshot-status,#app .session-tools #find-handout-count{font-size:12px;color:#aebdd0;overflow-wrap:anywhere}
+

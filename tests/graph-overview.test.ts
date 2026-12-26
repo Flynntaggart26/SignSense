@@ -1,5 +1,5 @@
 import {it,expect} from 'vitest';
-import {describePlot} from '../src/graph/overview';
+import {describePlot,overviewSpeech} from '../src/graph/overview';
 import {analyze} from '../src/graph/mathAnalyzer';
 import type {Plot} from '../src/graph/types';
 const bounds={xMin:-4,xMax:4,yMin:-6,yMax:12};
@@ -25,5 +25,18 @@ it('R4 filters f while keeping intersections',()=>{
  const d=describePlot(analyze({f:'x^2',g:'2*x+3'},bounds),'g');
  expect(d.points.some(x=>x.curve==='f')).toBe(false);
  expect(d.points.filter(x=>x.kind==='intersection')).toHaveLength(2);
+});
+it('R6 overview speech is localized and mirrors visible runs and points',()=>{
+ const en=overviewSpeech(p,'f','en');
+ expect(en).toContain('Graph overview for f(x).');
+ expect(en).toContain('falling from');
+ expect(en).toContain('rising from');
+ expect(en).toContain('Root at x -2.000.');
+ const tr=overviewSpeech(p,'f','tr');
+ expect(tr).toContain('grafiğine genel bakış');
+ expect(tr).toContain('yükselen');
+ expect(tr).toContain('Kök x noktasında 2.000.');
+ const empty=overviewSpeech({...p,segments:{f:[],g:[]},points:[]},'f','en');
+ expect(empty).toContain('No continuous samples in view.');
 });
 

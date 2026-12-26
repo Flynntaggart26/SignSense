@@ -1,6 +1,6 @@
 export {mountA11yManager} from './a11y-manager';
 export type {A11yManager} from './a11y-manager';
-export {mountTts,type TtsCatalogEvent,type TtsDoneEvent,type TtsEvent,type TtsNoticeEvent,type TtsProgressEvent,type TtsState,type TtsVoice} from './tts';
+export {mountTts,type TtsCancelEvent,type TtsCatalogEvent,type TtsDoneEvent,type TtsEvent,type TtsHandle,type TtsNoticeEvent,type TtsProgressEvent,type TtsSpeakOptions,type TtsState,type TtsVoice} from './tts';
 export {mountAutoReadPreference,type AutoReadPreference} from './preferences';
 export {NEURAL_VOICES,neuralLanguageLabel,splitTextIntoChunks,type NeuralVoiceDefinition} from './voices';
 export {mountVoiceCommands,type VoiceCommand,type VoiceCommandHandlers} from './voice-commands';

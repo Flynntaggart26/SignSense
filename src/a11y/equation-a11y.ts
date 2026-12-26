@@ -1,3 +1,4 @@
+import {t} from '../ui/strings';
 export type Equation={id:string;latex:string;spoken:string;element:HTMLElement};
 
 export function mountEquationA11y(tts:{speak:(text:string)=>void;stop:()=>void}){
@@ -36,7 +37,7 @@ export function mountEquationA11y(tts:{speak:(text:string)=>void;stop:()=>void})
   const speakAll=()=>{
     if(!equations.length)return;
     tts.stop();
-    const spoken=equations.map(e=>`Denklem ${e.id}: ${e.spoken}`).join(' ... ');
+    const spoken=equations.map(e=>t(`Equation ${e.id}: ${e.spoken}`,`Denklem ${e.id}: ${e.spoken}`)).join(' ... ');
     tts.speak(spoken);
   };
 

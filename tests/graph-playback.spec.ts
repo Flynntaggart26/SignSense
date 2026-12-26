@@ -22,6 +22,14 @@ test('direct canvas movement stops graph playback',async({page})=>{
  await page.waitForTimeout(500);await expect(slider).toHaveValue(chosen);
 });
 
+test('sweep duration options keep 3500ms as the default',async({page})=>{
+ await page.goto('./');await page.getByRole('button',{name:'Graph exploration'}).click();
+ const sweep=page.locator('#graph-sweep');
+ await expect(sweep).toHaveValue('3500');
+ expect(await sweep.locator('option').evaluateAll(options=>options.map(option=>(option as HTMLOptionElement).value))).toEqual(['2000','3500','5000']);
+ await expect(sweep.locator('option:checked')).toHaveText('3.5 seconds');
+});
+
 test('keyboard and point navigation stop graph playback',async({page})=>{
  await page.goto('./');await page.getByRole('button',{name:'Graph exploration'}).click();
  await expect(page.getByRole('button',{name:'Play graph'})).toBeEnabled();

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {test,expect} from 'vitest'
 import {mountPdfTranscript} from '../src/a11y/pdf-transcript'
+import {setUiLang} from '../src/ui/strings'
 
 test('pdf-transcript setPages and read methods',()=>{
   let spoken=''
@@ -10,7 +11,7 @@ test('pdf-transcript setPages and read methods',()=>{
   expect(pdf.getPageCount()).toBe(1)
   expect(pdf.getCurrentPage()).toBe(0)
   pdf.readCurrent()
-  expect(spoken).toContain('Sayfa 1')
+  expect(spoken).toContain('Page 1')
   expect(spoken).toContain('Merhaba dünya')
 })
 
@@ -21,15 +22,15 @@ test('pdf-transcript next and prev wrap',()=>{
   pdf.setPages([{page:1,text:['A']},{page:2,text:['B']},{page:3,text:['C']}])
   expect(pdf.getPageCount()).toBe(3)
   pdf.readCurrent()
-  expect(spoken).toContain('Sayfa 1')
+  expect(spoken).toContain('Page 1')
   pdf.next()
-  expect(spoken).toContain('Sayfa 2')
+  expect(spoken).toContain('Page 2')
   pdf.next()
-  expect(spoken).toContain('Sayfa 3')
+  expect(spoken).toContain('Page 3')
   pdf.next()
-  expect(spoken).toContain('Sayfa 1')
+  expect(spoken).toContain('Page 1')
   pdf.prev()
-  expect(spoken).toContain('Sayfa 3')
+  expect(spoken).toContain('Page 3')
 })
 
 test('pdf-transcript empty pages',()=>{
@@ -49,10 +50,23 @@ test('pdf-transcript read all advances when each page finishes',()=>{
   pdf.setPages([{page:1,text:['A']},{page:2,text:['B']}])
   pdf.readAll()
   expect(spoken).toHaveLength(1)
-  expect(spoken[0]).toContain('Sayfa 1')
+  expect(spoken[0]).toContain('Page 1')
   ends[0]()
   expect(spoken).toHaveLength(2)
-  expect(spoken[1]).toContain('Sayfa 2')
+  expect(spoken[1]).toContain('Page 2')
   ends[1]()
   expect(spoken).toHaveLength(2)
+})
+
+test('pdf-transcript speaks Turkish page labels and text when Turkish is selected',()=>{
+  setUiLang('tr')
+  try{
+    let spoken=''
+    const pdf=mountPdfTranscript((text)=>{spoken=text})
+    pdf.setPages([{page:2,text:['Merhaba']}])
+    pdf.readCurrent()
+    expect(spoken).toContain('Sayfa 2')
+  }finally{
+    setUiLang('en')
+  }
 })

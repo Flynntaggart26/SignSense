@@ -14,9 +14,11 @@ import type { Bounds, Curve, Plot, Point, Source, XY } from './types';
 import './graph.css';
 import {mountGraphVoice} from './graphVoice';
 import {getA11y} from '../a11y/index';
+import {t,getUiLang,onUiLangChange} from '../ui/strings';
+import {registerGraphBridge,type GraphSnapshot} from '../snapshot';
 const priority = (kind: Point['kind']) => kind === 'intersection' ? 3 : kind === 'root' ? 2 : 1;
 export type Input = 'key' | 'pointer' | 'head' | 'play' | 'point';
-const examples = [{ name: 'Parabola', f: 'x^2 - 4', b: { xMin: -4, xMax: 4, yMin: -6, yMax: 12 } }, { name: 'Sine', f: 'sin(x)', b: { xMin: -Math.PI, xMax: Math.PI, yMin: -1, yMax: 1 } }, { name: 'Cubic', f: 'x^3 - 3*x', b: { xMin: -2, xMax: 2, yMin: -3, yMax: 3 } }, { name: 'Two curves', f: 'x^2', g: '2*x+3', b: { xMin: -2, xMax: 4, yMin: -2, yMax: 16 } }];
+const examples = [{ name: 'Parabola', tr: 'Parabol', f: 'x^2 - 4', b: { xMin: -4, xMax: 4, yMin: -6, yMax: 12 } }, { name: 'Sine', tr: 'Sinüs', f: 'sin(x)', b: { xMin: -Math.PI, xMax: Math.PI, yMin: -1, yMax: 1 } }, { name: 'Cubic', tr: 'Kübik', f: 'x^3 - 3*x', b: { xMin: -2, xMax: 2, yMin: -3, yMax: 3 } }, { name: 'Two curves', tr: 'İki eğri', f: 'x^2', g: '2*x+3', b: { xMin: -2, xMax: 4, yMin: -2, yMax: 16 } }];
 export function mountGraph(host: HTMLElement): {
     enter: () => void;
     leave: () => void;
@@ -79,8 +81,10 @@ export function mountGraph(host: HTMLElement): {
       <button type="button" id="graph-sound" data-action="graph-sound">Enable sound</button>
       <button type="button" id="graph-play" data-action="graph-play" disabled>Play graph</button>
       <button type="button" id="graph-stop" data-action="graph-stop" disabled>Stop</button>
+      <label>Sweep duration <select id="graph-sweep"><option value="2000">2 seconds</option><option value="3500" selected>3.5 seconds</option><option value="5000">5 seconds</option></select></label>
       <label>Sound level <input id="graph-level" type="range" min="0" max="1" step="0.05" value="0.2"></label>
       <label>Tone timbre <select id="graph-timbre"><option value="auto">Curve tone</option><option value="sine">Sine</option><option value="triangle">Triangle</option><option value="square">Square</option><option value="sawtooth">Sawtooth</option></select></label>
+      <label>Sound style <select id="graph-sound-style"><option value="soft">Soft</option><option value="detailed">Detailed</option></select></label>
       <label><input id="graph-mute" type="checkbox"> Mute</label>
       <label><input id="graph-haptics" type="checkbox"> Vibration</label>
       <label><input id="graph-quiet" type="checkbox"> Quiet exploration</label>`;
@@ -174,13 +178,14 @@ export function mountGraph(host: HTMLElement): {
         liveTimer = setTimeout(() => { liveTimer = undefined; live.textContent = [q('#graph-value').textContent, q('#graph-summary').textContent].filter(Boolean).join('. '); lastLiveAt = performance.now(); }, 500 - (now - lastLiveAt));
     } };
     const update = (x: number, source: Input) => { if (!plot)
-        return; const b = plot.bounds, c = curve.value as Curve, y = sample(plot, c, x); slider.value = String(x); const other = c === 'f' ? 'g' : 'f', hasG=plottedG, otherY = hasG ? sample(plot, other, x) : null; q('#graph-value').textContent = `x = ${x.toFixed(3)} · f(x) = ${c === 'f' ? (y === null ? 'Undefined or outside view' : y.toFixed(3)) : (otherY === null ? 'Undefined or outside view' : otherY.toFixed(3))}${hasG ? ` · g(x) = ${c === 'g' ? (y === null ? 'Undefined or outside view' : y.toFixed(3)) : (otherY === null ? 'Undefined or outside view' : otherY.toFixed(3))}` : ''}`; const pts = plot.points.filter(p => p.curve === c || p.curve === 'both'); const near = pts.slice().sort((a, z) => Math.abs(a.x - x) - Math.abs(z.x - x))[0]; const epsilon = (b.xMax - b.xMin) * 1e-6, delta = near ? near.x - x : 0, kind = near?.kind === 'min' ? 'minimum' : near?.kind === 'max' ? 'maximum' : near?.kind ?? 'critical point'; const coordinate = near ? `(${near.x.toFixed(3)}, ${near.y.toFixed(3)})` : ''; const summary = near ? (Math.abs(delta) <= epsilon ? `At ${kind} ${coordinate} · current position` : `Nearest ${kind} at ${coordinate} · ${delta > 0 ? 'ahead' : 'behind'} by ${Math.abs(delta).toFixed(3)}`) : 'No detected critical points in this view.'; q('#graph-summary').textContent = [summary, ...plot.notes].filter(Boolean).join(' '); q<HTMLOListElement>('#graph-points').replaceChildren(...pts.map(p => { const li = document.createElement('li'); li.textContent = `${p.kind}: (${p.x.toFixed(4)}, ${p.y.toFixed(4)})`; return li; })); draw(canvas, plot, x, c); if (loaded && previousX !== undefined) {
+        return; const b = plot.bounds, c = curve.value as Curve, y = sample(plot, c, x); slider.value = String(x); const other = c === 'f' ? 'g' : 'f', hasG=plottedG, otherY = hasG ? sample(plot, other, x) : null; const undefinedText = t('Undefined or outside view', 'Tanımsız veya görünüm dışında');
+        q('#graph-value').textContent = `x = ${x.toFixed(3)} · f(x) = ${c === 'f' ? (y === null ? undefinedText : y.toFixed(3)) : (otherY === null ? undefinedText : otherY.toFixed(3))}${hasG ? ` · g(x) = ${c === 'g' ? (y === null ? undefinedText : y.toFixed(3)) : (otherY === null ? undefinedText : otherY.toFixed(3))}` : ''}`; const pts = plot.points.filter(p => p.curve === c || p.curve === 'both'); const near = pts.slice().sort((a, z) => Math.abs(a.x - x) - Math.abs(z.x - x))[0]; const epsilon = (b.xMax - b.xMin) * 1e-6, delta = near ? near.x - x : 0, kind = near?.kind === 'min' ? t('minimum', 'en düşük nokta') : near?.kind === 'max' ? t('maximum', 'en yüksek nokta') : near?.kind === 'intersection' ? t('intersection', 'kesişim') : near?.kind === 'root' ? t('root', 'kök') : t('critical point', 'kritik nokta'); const coordinate = near ? `(${near.x.toFixed(3)}, ${near.y.toFixed(3)})` : ''; const summary = near ? (Math.abs(delta) <= epsilon ? t(`At ${kind} ${coordinate} · current position`, `${kind} ${coordinate} noktasında · şu anki konum`) : t(`Nearest ${kind} at ${coordinate} · ${delta > 0 ? 'ahead' : 'behind'} by ${Math.abs(delta).toFixed(3)}`, `En yakın ${kind} ${coordinate} noktasında · ${Math.abs(delta).toFixed(3)} ${delta > 0 ? 'ileride' : 'geride'}`)) : t('No detected critical points in this view.', 'Bu görünümde kritik nokta bulunamadı.'); q('#graph-summary').textContent = [summary, ...plot.notes].filter(Boolean).join(' '); q<HTMLOListElement>('#graph-points').replaceChildren(...pts.map(p => { const li = document.createElement('li'); li.textContent = `${p.kind}: (${p.x.toFixed(4)}, ${p.y.toFixed(4)})`; return li; })); draw(canvas, plot, x, c); if (loaded && previousX !== undefined) {
         for (const p of gate(pts, x, b.xMax - b.xMin, source === 'play'))
             queueCue(p);
     } previousX = x; if (source !== 'play')
         announce(); };
     const suspendHeadForManual = () => { if (q<HTMLButtonElement>('#graph-head-disable').disabled)
-        return; stopHead(); q('#graph-head-status').textContent = 'Head control paused by manual navigation. Select Enable head control to resume.'; };
+        return; stopHead(); q('#graph-head-status').textContent = t('Head control paused by manual navigation. Select Enable head control to resume.', 'Baş kontrolü elle gezinmeyle duraklatıldı. Sürdürmek için Baş kontrolünü aç seçin.'); };
     const move = (x: number, source: Input) => { if (!plot || host.hidden)
         return; if (source !== 'head' && source !== 'play') {
         voice.cancel();if(summaryTimer)clearCueQueue();
@@ -196,11 +201,11 @@ export function mountGraph(host: HTMLElement): {
     } };
     const stopHead = () => { if (headWatch)
         clearInterval(headWatch); headWatch = undefined; headUnsubscribe?.(); headUnsubscribe = undefined; headSource.stop(); headFilter.reset(); latestHead = undefined; q<HTMLButtonElement>('#graph-head-calibrate').disabled = true; q<HTMLButtonElement>('#graph-head-disable').disabled = true; };
-    q<HTMLButtonElement>('#graph-head-enable').onclick = () => { const status = q('#graph-head-status'); status.textContent = 'Waiting for camera permission…'; void headSource.start().then(() => { status.textContent = 'Camera on. Sit comfortably, then select Calibrate.'; q<HTMLButtonElement>('#graph-head-disable').disabled = false; headUnsubscribe = headSource.subscribe(frame => { if (frame.yaw === null) {
+    q<HTMLButtonElement>('#graph-head-enable').onclick = () => { const status = q('#graph-head-status'); status.textContent = t('Waiting for camera permission…', 'Kamera izni bekleniyor…'); void headSource.start().then(() => { status.textContent = t('Camera on. Sit comfortably, then select Calibrate.', 'Kamera açık. Rahatça oturun, ardından Kalibre et seçin.'); q<HTMLButtonElement>('#graph-head-disable').disabled = false; headUnsubscribe = headSource.subscribe(frame => { if (frame.yaw === null) {
         latestHead = undefined;
         engine.update(null);
         q<HTMLButtonElement>('#graph-head-calibrate').disabled = true;
-        status.textContent = frame.status === 'camera-ended' ? 'Camera track ended. Enable head control to reconnect.' : frame.status === 'worker-error' ? 'Face tracking worker failed. Enable head control to retry.' : frame.status === 'camera-error' ? 'Camera stopped after an error. Enable head control to retry.' : frame.status === 'stopped' ? 'Head control stopped.' : 'Face unavailable. Recalibrate when one face is visible.';
+        status.textContent = frame.status === 'camera-ended' ? t('Camera track ended. Enable head control to reconnect.', 'Kamera akışı sona erdi. Yeniden bağlanmak için baş kontrolünü açın.') : frame.status === 'worker-error' ? t('Face tracking worker failed. Enable head control to retry.', 'Yüz izleme çalışanı başarısız oldu. Yeniden denemek için baş kontrolünü açın.') : frame.status === 'camera-error' ? t('Camera stopped after an error. Enable head control to retry.', 'Kamera bir hatadan sonra durdu. Yeniden denemek için baş kontrolünü açın.') : frame.status === 'stopped' ? t('Head control stopped.', 'Baş kontrolü durduruldu.') : t('Face unavailable. Recalibrate when one face is visible.', 'Yüz algılanamıyor. Bir yüz göründüğünde yeniden kalibre edin.');
         if (frame.status === 'worker-error' || frame.status === 'camera-error' || frame.status === 'camera-ended') {
             if (headWatch)
                 clearInterval(headWatch);
@@ -214,15 +219,15 @@ export function mountGraph(host: HTMLElement): {
         move(x, 'head'); }); headWatch = setInterval(() => { if (!latestHead || performance.now() - latestHead.at > 250) {
         engine.update(null);
         q<HTMLButtonElement>('#graph-head-calibrate').disabled = true;
-        status.textContent = 'Head data is stale. Recalibrate when ready.';
-    } }, 100); }).catch(error => { status.textContent = `Camera unavailable: ${error instanceof Error ? error.message : 'permission denied'}. You can still use buttons and keys.`; }); };
+        status.textContent = t('Head data is stale. Recalibrate when ready.', 'Baş verisi güncel değil. Hazır olduğunuzda yeniden kalibre edin.');
+    } }, 100); }).catch(error => { status.textContent = t(`Camera unavailable: ${error instanceof Error ? error.message : 'permission denied'}. You can still use buttons and keys.`, `Kamera kullanılamıyor: ${error instanceof Error ? error.message : 'izin reddedildi'}. Düğmeleri ve tuşları kullanmaya devam edebilirsiniz.`); }); };
     q<HTMLButtonElement>('#graph-head-calibrate').onclick = () => { if (latestHead && performance.now() - latestHead.at <= 250) {
         const b = plot?.bounds ?? { xMin: +q<HTMLInputElement>('#graph-xmin').value, xMax: +q<HTMLInputElement>('#graph-xmax').value, yMin: +q<HTMLInputElement>('#graph-ymin').value, yMax: +q<HTMLInputElement>('#graph-ymax').value };
         headFilter = createHeadFilter(b, headOptions());
         headFilter.calibrate(latestHead.yaw);
-        q('#graph-head-status').textContent = 'Calibrated. Recalibrate any time your position changes.';
+        q('#graph-head-status').textContent = t('Calibrated. Recalibrate any time your position changes.', 'Kalibre edildi. Konumunuz değiştiğinde yeniden kalibre edebilirsiniz.');
     } };
-    q<HTMLButtonElement>('#graph-head-disable').onclick = () => { stopHead(); q('#graph-head-status').textContent = 'Head control stopped. Camera off.'; };
+    q<HTMLButtonElement>('#graph-head-disable').onclick = () => { stopHead(); q('#graph-head-status').textContent = t('Head control stopped. Camera off.', 'Baş kontrolü durduruldu. Kamera kapalı.'); };
     const refreshHeadFilter = () => { const b = plot?.bounds ?? { xMin: +q<HTMLInputElement>('#graph-xmin').value, xMax: +q<HTMLInputElement>('#graph-xmax').value, yMin: +q<HTMLInputElement>('#graph-ymin').value, yMax: +q<HTMLInputElement>('#graph-ymax').value }; headFilter = createHeadFilter(b, headOptions()); if (latestHead)
         headFilter.calibrate(latestHead.yaw); };
     for (const id of ['#graph-head-range', '#graph-head-dead', '#graph-head-invert'])
@@ -273,14 +278,20 @@ export function mountGraph(host: HTMLElement): {
     const overview=mountOverview(q('#overview'),()=>stopTransient(),x=>{
         move(x,'point');
         slider.focus();
+    },render=>{
+        // Reading the overview never starts the sweep; it uses the graph voice's
+        // selected voice and language.
+        stopTransient();
+        voice.say(render(voice.language()));
     });
     const load = async () => { ++csvRead; loaded = false; cancelEdit();voice.cancel();q("#graph-spoken-summary").textContent=""; const b: Bounds = { xMin: +q<HTMLInputElement>('#graph-xmin').value, xMax: +q<HTMLInputElement>('#graph-xmax').value, yMin: +q<HTMLInputElement>('#graph-ymin').value, yMax: +q<HTMLInputElement>('#graph-ymax').value }; const error = q('#graph-error'); playback.stop(); clearCueQueue(); engine.stop(); q<HTMLButtonElement>('#graph-play').disabled = true; q<HTMLButtonElement>('#graph-stop').disabled = true; try {
         const source: Source = csvRows ? { rows: csvRows } : { f: equationBody(f.value), ...(g.value.trim() ? { g: equationBody(g.value) } : {}) };
-        q('#graph-loading').textContent = 'Updating graph…';
+        q('#graph-loading').textContent = t('Updating graph…', 'Grafik güncelleniyor…');
         const next = await analyzer.run(source, b);
         q('#graph-loading').textContent = '';
         plot = next; gate=cueGate();previousX=undefined;
-        if(q('#graph-voice-status').textContent?.startsWith('Checking'))q('#graph-voice-status').textContent='Graph updated.';
+        const voiceStatus=q('#graph-voice-status').textContent??'';
+        if(voiceStatus.startsWith('Checking')||voiceStatus.includes('kontrol ediliyor'))q('#graph-voice-status').textContent=t('Graph updated.', 'Grafik güncellendi.');
         loaded = true;
         q<HTMLButtonElement>('#graph-play').disabled = false;
         slider.min = String(b.xMin);
@@ -291,8 +302,8 @@ export function mountGraph(host: HTMLElement): {
         if(!plottedG)curve.value='f';
         overview.update(next,curve.value as Curve,plottedG);
         error.hidden = true;
-        q('#graph-expression').textContent = 'rows' in source ? `CSV data · ${source.rows.length} points` : `f(x) = ${source.f.trim()}${source.g ? ` · g(x) = ${source.g.trim()}` : ''}`;
-        const a11y=getA11y();if(a11y&&'f' in source){const eqEl=q('#graph-expression');const spoken=`f x eşittir ${source.f.trim()}${source.g ? ` , g x eşittir ${source.g.trim()}` : ''}`;a11y.equations.register('graph-equation',source.f,spoken,eqEl);}
+        q('#graph-expression').textContent = 'rows' in source ? t(`CSV data · ${source.rows.length} points`, `CSV verisi · ${source.rows.length} nokta`) : `f(x) = ${source.f.trim()}${source.g ? ` · g(x) = ${source.g.trim()}` : ''}`;
+        const a11y=getA11y();if(a11y&&'f' in source){const eqEl=q('#graph-expression');const spoken=t(`f x equals ${source.f.trim()}${source.g ? ` , g x equals ${source.g.trim()}` : ''}`,`f x eşittir ${source.f.trim()}${source.g ? ` , g x eşittir ${source.g.trim()}` : ''}`);a11y.equations.register('graph-equation',source.f,spoken,eqEl);}
         q('#graph-summary').textContent = next.notes.join(' ');
         update(+slider.value, 'point');
     }
@@ -300,18 +311,19 @@ export function mountGraph(host: HTMLElement): {
         engine.stop();
         if ((e as Error).name !== 'AbortError') {
             q('#graph-loading').textContent = '';
-            error.textContent = `Unable to plot: ${(e as Error).message}`;
+            error.textContent = t(`Unable to plot: ${(e as Error).message}`, `Çizilemedi: ${(e as Error).message}`);
             error.hidden = false;
         }
     } };
-    q<HTMLButtonElement>('#graph-sound').onclick = () => { void engine.unlock().then(() => { audioEnabled = true; q<HTMLButtonElement>('#graph-sound').textContent = 'Sound enabled'; move(+slider.value, 'point'); }); };
+    q<HTMLButtonElement>('#graph-sound').onclick = () => { void engine.unlock().then(() => { audioEnabled = true; q<HTMLButtonElement>('#graph-sound').textContent = t('Sound enabled', 'Ses açık'); move(+slider.value, 'point'); }); };
     q<HTMLInputElement>('#graph-level').oninput = e => engine.level(+(e.currentTarget as HTMLInputElement).value);
     q<HTMLInputElement>('#graph-mute').onchange = e => engine.mute((e.currentTarget as HTMLInputElement).checked);
     q<HTMLButtonElement>('#graph-play').onclick = () => { suspendHeadForManual(); void engine.unlock().then(() => { audioEnabled = true; if (!plot || !loaded || host.hidden)
         return; q<HTMLButtonElement>('#graph-play').disabled = true;
         voice.cancel();clearCueQueue();engine.stop();gate=cueGate();previousX=plot.bounds.xMin;
         q<HTMLButtonElement>('#graph-stop').disabled=false;
-        move(plot.bounds.xMin,'play');playback.play(plot.bounds); }); };
+        const durationMs=Number(q<HTMLSelectElement>('#graph-sweep').value)||3500;
+        move(plot.bounds.xMin,'play');playback.play(plot.bounds,durationMs); }); };
     const clearCueQueue = () => { if(summaryTimer)clearTimeout(summaryTimer);summaryTimer=undefined; if (cueTimer) clearTimeout(cueTimer); cueTimer = undefined; pendingCues.length = 0; };
     const stopTransient = () => { voice.cancel(); stopHead(); playback.stop(); clearCueQueue(); engine.stop(); q<HTMLButtonElement>('#graph-play').disabled = !loaded; q<HTMLButtonElement>('#graph-stop').disabled = true; try { navigator.vibrate?.(0); } catch { } };
     const stopAudio = () => { playback.stop(); voice.cancel(); clearCueQueue(); engine.stop(); q<HTMLButtonElement>('#graph-play').disabled = !loaded; q<HTMLButtonElement>('#graph-stop').disabled = true; };
@@ -342,7 +354,7 @@ export function mountGraph(host: HTMLElement): {
         readingFile = false;
         q<HTMLInputElement>('#graph-csv').value = '';
         const alert = q('#graph-error');
-        alert.textContent = "Unable to read CSV.";
+        alert.textContent = t('Unable to read CSV.', 'CSV okunamadı.');
         alert.hidden = false;
     } };
     q<HTMLButtonElement>('#graph-csv-clear').onclick = () => { csvRows = undefined; q<HTMLInputElement>('#graph-csv').value = ''; void load(); };
@@ -364,7 +376,7 @@ export function mountGraph(host: HTMLElement): {
     });
     curve.onchange=()=>{
         if(curve.value==='g'&&(!g.value.trim()||csvRows)){
-          q('#graph-error').textContent=csvRows?'Select expressions before choosing g(x).':'Enter a g(x) equation to select the second curve.';
+          q('#graph-error').textContent=csvRows?t('Select expressions before choosing g(x).','g(x) seçmeden önce ifadeleri seçin.'):t('Enter a g(x) equation to select the second curve.','İkinci eğriyi seçmek için bir g(x) denklemi girin.');
           q('#graph-error').hidden=false;curve.value='f';g.focus();return;
         }
         if(editTimer || (curve.value==='g'&&!plottedG)){
@@ -376,6 +388,9 @@ export function mountGraph(host: HTMLElement): {
     };
     q<HTMLSelectElement>('#graph-timbre').onchange=()=>{
        if(audioEnabled&&!playback.active())move(+slider.value,'point');
+    };
+    q<HTMLSelectElement>('#graph-sound-style').onchange=()=>{
+       engine.style(q<HTMLSelectElement>('#graph-sound-style').value==='detailed'?'detailed':'soft');
     };
     slider.oninput = () => { q<HTMLButtonElement>('#graph-stop').click(); move(+slider.value, 'key'); };
     slider.onkeydown = e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
@@ -400,6 +415,119 @@ export function mountGraph(host: HTMLElement): {
     ro = new ResizeObserver(() => { if (plot)
         draw(canvas, plot, +slider.value, curve.value as Curve); });
     ro.observe(canvas);
+    const snapshotState = (): GraphSnapshot => {
+        const number = (id: string, fallback: number) => { const value = Number(q<HTMLInputElement>(id).value); return Number.isFinite(value) ? value : fallback; };
+        let xMin = number('#graph-xmin', -4), xMax = number('#graph-xmax', 4), yMin = number('#graph-ymin', -6), yMax = number('#graph-ymax', 12);
+        if (!(xMin < xMax)) { xMin = plot?.bounds.xMin ?? -4; xMax = plot?.bounds.xMax ?? 4; }
+        if (!(yMin < yMax)) { yMin = plot?.bounds.yMin ?? -6; yMax = plot?.bounds.yMax ?? 12; }
+        const sweep = Number(q<HTMLSelectElement>('#graph-sweep').value);
+        const timbre = q<HTMLSelectElement>('#graph-timbre').value;
+        return {
+            f: f.value.trim() || 'x^2 - 4',
+            g: csvRows ? '' : g.value.trim(),
+            xMin, xMax, yMin, yMax,
+            curve: curve.value === 'g' ? 'g' : 'f',
+            soundStyle: q<HTMLSelectElement>('#graph-sound-style').value === 'detailed' ? 'detailed' : 'soft',
+            sweepMs: sweep === 2000 || sweep === 5000 ? sweep : 3500,
+            timbre: (['auto', 'sine', 'triangle', 'square', 'sawtooth'].includes(timbre) ? timbre : 'auto') as GraphSnapshot['timbre'],
+            level: Math.max(0, Math.min(1, number('#graph-level', 0.2))),
+            mute: q<HTMLInputElement>('#graph-mute').checked,
+            haptics: q<HTMLInputElement>('#graph-haptics').checked,
+            quiet: q<HTMLInputElement>('#graph-quiet').checked,
+        };
+    };
+    const localize = () => {
+        const tr = getUiLang() === 'tr';
+        const text = (selector: string, en: string, turkish: string) => { const el = host.querySelector(selector); if (el) el.textContent = tr ? turkish : en; };
+        const attr = (selector: string, name: string, en: string, turkish: string) => { const el = host.querySelector(selector); if (el) el.setAttribute(name, tr ? turkish : en); };
+        const label = (inputId: string, en: string, turkish: string) => {
+            const input = host.querySelector('#' + inputId), wrapper = input?.closest('label');
+            if (!wrapper) return;
+            for (const node of Array.from(wrapper.childNodes)) {
+                if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) { node.textContent = (tr ? turkish : en) + ' '; break; }
+            }
+        };
+        const options = (selector: string, labels: string[]) => {
+            const select = host.querySelector<HTMLSelectElement>(selector);
+            if (!select) return;
+            Array.from(select.options).forEach((option, index) => { if (labels[index] !== undefined) option.textContent = labels[index]; });
+        };
+        host.lang = getUiLang();
+        text('#graph-title', 'Graph exploration', 'Grafik keşfi');
+        attr('.graph-switch-menus', 'aria-label', 'Graph switch menus', 'Grafik menüleri');
+        text('#graph-points-menu', 'Points', 'Noktalar');
+        text('#graph-settings-menu', 'Settings', 'Ayarlar');
+        text('#graph-example-next', 'Next example', 'Sonraki örnek');
+        text('#graph-curve-toggle', 'Switch curve', 'Eğriyi değiştir');
+        text('#graph-mute-toggle', 'Mute audio', 'Sesi sustur');
+        text('#graph-back-menu', 'Back', 'Geri');
+        attr('.curve-editor', 'aria-label', 'Curve equations', 'Eğri denklemleri');
+        label('graph-f', 'f(x)', 'f(x)'); label('graph-g', 'g(x), optional', 'g(x), isteğe bağlı');
+        label('graph-curve', 'Active curve', 'Etkin eğri'); text('#graph-plot', 'Plot', 'Çiz');
+        options('#graph-curve', tr ? ['f(x), düz', 'g(x), kesikli'] : ['f(x), solid', 'g(x), dashed']);
+        text('.graph-form summary', 'Function, bounds and CSV settings', 'Fonksiyon, sınırlar ve CSV ayarları');
+        label('graph-example', 'Example', 'Örnek'); label('graph-xmin', 'X minimum', 'X en az'); label('graph-xmax', 'X maximum', 'X en çok');
+        label('graph-ymin', 'Y minimum', 'Y en az'); label('graph-ymax', 'Y maximum', 'Y en çok');
+        label('graph-csv', 'CSV file', 'CSV dosyası'); text('#graph-csv-clear', 'Use expressions', 'İfadeleri kullan');
+        text('.graph-voice summary', 'Voice and Desmos', 'Ses ve Desmos');
+        label('graph-speak-curve', 'Equation spoken as', 'Denklemin okunuşu'); label('graph-speak-language', 'Language', 'Dil');
+        text('#graph-listen', 'Speak equation', 'Denklemi oku'); label('graph-spoken-text', 'Typed equation', 'Yazılan denklem');
+        text('#graph-apply-spoken', 'Plot typed equation', 'Yazılan denklemi çiz');
+        label('graph-voice', 'Read aloud voice', 'Okuma sesi'); text('#graph-voice-preview', 'Preview voice', 'Sesi önizle');
+        label('graph-desmos-json', 'Desmos LaTeX or JSON', 'Desmos LaTeX ya da JSON'); text('#graph-desmos-import', 'Import expressions', 'İfadeleri içe aktar');
+        label('graph-desmos-key', 'Desmos API key, optional', 'Desmos API anahtarı, isteğe bağlı'); text('#graph-desmos-connect', 'Connect official calculator', 'Resmi hesaplayıcıya bağlan');
+        text('.graph-voice .voice-fields > p:last-of-type', 'Connecting loads Desmos online. Only equations entered in the calculator go to Desmos. Pasting data works offline.', 'Bağlanmak Desmos\'u çevrimiçi yükler. Hesaplayıcıya girilen denklemler Desmos\'a gider. Veri yapıştırmak çevrimdışı çalışır.');
+        attr('#graph-canvas', 'aria-label', 'Graph canvas. Values and critical points are available below.', 'Grafik tuvali. Değerler ve kritik noktalar aşağıda.');
+        options('#graph-example', tr ? examples.map(e=>e.tr) : examples.map(e=>e.name));
+        label('graph-x', 'X position', 'X konumu'); text('#graph-prev', 'Previous point', 'Önceki nokta'); text('#graph-next', 'Next point', 'Sonraki nokta');
+        text('.graph-audio legend', 'Audio', 'Ses');
+        text('#graph-sound', audioEnabled ? 'Sound enabled' : 'Enable sound', audioEnabled ? 'Ses açık' : 'Sesi aç');
+        text('#graph-play', 'Play graph', 'Grafiği oynat'); text('#graph-stop', 'Stop', 'Durdur');
+        label('graph-sweep', 'Sweep duration', 'Tarama süresi');
+        options('#graph-sweep', tr ? ['2 saniye', '3,5 saniye', '5 saniye'] : ['2 seconds', '3.5 seconds', '5 seconds']);
+        label('graph-level', 'Sound level', 'Ses düzeyi'); label('graph-timbre', 'Tone timbre', 'Ton tınısı');
+        options('#graph-timbre', tr ? ['Eğri tonu', 'Sinüs', 'Üçgen', 'Kare', 'Testere dişi'] : ['Curve tone', 'Sine', 'Triangle', 'Square', 'Sawtooth']);
+        label('graph-sound-style', 'Sound style', 'Ses biçimi');
+        options('#graph-sound-style', tr ? ['Yumuşak', 'Ayrıntılı'] : ['Soft', 'Detailed']);
+        label('graph-mute', 'Mute', 'Sessiz'); label('graph-haptics', 'Vibration', 'Titreşim'); label('graph-quiet', 'Quiet exploration', 'Sessiz keşif');
+        text('.graph-head legend', 'Optional head control', 'İsteğe bağlı baş kontrolü');
+        text('#graph-head-enable', 'Enable head control', 'Baş kontrolünü aç'); text('#graph-head-disable', 'Disable head control', 'Baş kontrolünü kapat');
+        text('#graph-head-calibrate', 'Calibrate', 'Kalibre et'); label('graph-head-range', 'Sensitivity', 'Duyarlılık');
+        label('graph-head-dead', 'Dead zone', 'Ölü bölge'); label('graph-head-invert', 'Invert direction', 'Yönü ters çevir');
+        if (q<HTMLButtonElement>('#graph-head-disable').disabled) text('#graph-head-status', 'Camera off. Enable head control to request camera access.', 'Kamera kapalı. Kamera erişimi için baş kontrolünü açın.');
+    };
+    localize();
+    onUiLangChange(localize);
+    registerGraphBridge({
+        get: snapshotState,
+        async set(state) {
+            stopAudio();
+            csvRows = undefined;
+            q<HTMLInputElement>('#graph-csv').value = '';
+            f.value = state.f;
+            g.value = state.g;
+            q<HTMLInputElement>('#graph-xmin').value = String(state.xMin);
+            q<HTMLInputElement>('#graph-xmax').value = String(state.xMax);
+            q<HTMLInputElement>('#graph-ymin').value = String(state.yMin);
+            q<HTMLInputElement>('#graph-ymax').value = String(state.yMax);
+            q<HTMLSelectElement>('#graph-sound-style').value = state.soundStyle;
+            engine.style(state.soundStyle);
+            q<HTMLSelectElement>('#graph-sweep').value = String(state.sweepMs);
+            q<HTMLSelectElement>('#graph-timbre').value = state.timbre;
+            q<HTMLInputElement>('#graph-level').value = String(state.level);
+            engine.level(state.level);
+            q<HTMLInputElement>('#graph-mute').checked = state.mute;
+            engine.mute(state.mute);
+            q<HTMLInputElement>('#graph-haptics').checked = state.haptics;
+            q<HTMLInputElement>('#graph-quiet').checked = state.quiet;
+            await load();
+            if (plot && state.curve === 'g' && plottedG) {
+                curve.value = 'g';
+                overview.update(plot, 'g', true);
+                move(+slider.value, 'point');
+            }
+        },
+    });
     return { enter: () => { q<HTMLElement>('#graph-title').focus(); if (!loaded)
             void load(); }, leave: () => {
         ++csvRead;

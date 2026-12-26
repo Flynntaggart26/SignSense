@@ -8,7 +8,7 @@ test('single switch enters graph controls and returns to reading',async({page})=
  await select('Reading');await expect(page.locator('#graph-panel')).toBeHidden();await expect(page.locator('.workspace')).toBeVisible();
 });
 test('M shortcut follows Study shortcuts setting and ignores editable or composing input',async({page})=>{
- await page.goto('./');await page.getByRole('button',{name:'Access'}).click();await page.getByLabel('Study shortcuts').uncheck();await page.getByRole('button',{name:'Close'}).click();await page.keyboard.press('m');await expect(page.locator('#graph-panel')).toBeHidden();
- await page.getByRole('button',{name:'Access'}).click();await page.getByLabel('Study shortcuts').check();await page.getByRole('button',{name:'Close'}).click();
+ await page.goto('./');await page.getByRole('button',{name:'Access',exact:true}).click();await page.getByLabel('Study shortcuts').uncheck();await page.getByRole('button',{name:'Close'}).click();await page.keyboard.press('m');await expect(page.locator('#graph-panel')).toBeHidden();
+ await page.getByRole('button',{name:'Access',exact:true}).click();await page.getByLabel('Study shortcuts').check();await page.getByRole('button',{name:'Close'}).click();
  await page.locator('#paste-text').click();await page.locator('#passage-text').press('m');await expect(page.locator('#graph-panel')).toBeHidden();
 });

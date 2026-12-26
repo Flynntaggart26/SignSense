@@ -1,11 +1,8 @@
+import {matchIndices, highlightTerms} from './search';
+import {t, onUiLangChange} from './ui/strings';
+
 export function matchCues(texts: readonly string[], query: string): number[] {
-  const needle = query.trim().normalize('NFC').toLowerCase();
-  if (!needle) return [];
-  const matches: number[] = [];
-  texts.forEach((text, index) => {
-    if (text.normalize('NFC').toLowerCase().includes(needle)) matches.push(index);
-  });
-  return matches;
+  return matchIndices(texts, query);
 }
 
 export function mountTranscriptSearch(list: HTMLOListElement): {
@@ -28,19 +25,46 @@ export function mountTranscriptSearch(list: HTMLOListElement): {
   let current = 0;
   let open = false;
 
+  const localize = () => {
+    row.querySelector('label')!.firstChild!.textContent = t('Find in transcript', 'Transkriptte bul');
+    previous.textContent = t('Previous match', 'Önceki eşleşme');
+    next.textContent = t('Next match', 'Sonraki eşleşme');
+    seek.textContent = t('Jump to match', 'Eşleşmeye git');
+    paint();
+  };
   const syncVisibility = () => { row.hidden = !open || cues.length === 0; };
   const items = () => Array.from(list.children).filter((item): item is HTMLLIElement => item instanceof HTMLLIElement);
   const mark = () => {
     const candidate = input.value.trim() && matches.length ? matches[current] : -1;
+    const query = input.value;
     items().forEach((item, index) => {
       const active = index === candidate;
-      item.classList.toggle('find-match', active);
-      const marker = item.querySelector<HTMLElement>('.find-marker');
-      if (marker) marker.hidden = !active;
+      item.classList.toggle('find-match', matches.includes(index));
+      item.classList.toggle('find-current', active);
+      const button = item.querySelector<HTMLButtonElement>('button');
+      if (button) {
+        const label = button.querySelector<HTMLElement>('.find-marker') ?? document.createElement('span');
+        if (!label.classList.contains('find-marker')) {
+          const textSpan = document.createElement('span');
+          textSpan.className = 'cue-text';
+          const time = button.querySelector('span:not(.cue-text):not(.find-marker)');
+          Array.from(button.childNodes).forEach(node => {
+            if (node.nodeType === Node.TEXT_NODE) textSpan.append(node);
+          });
+          if (time) time.after(textSpan); else button.prepend(textSpan);
+          label.className = 'find-marker';
+          label.textContent = t('Match', 'Eşleşme');
+          label.hidden = true;
+          button.append(label);
+        }
+        const textSpan = button.querySelector<HTMLElement>('.cue-text');
+        if (textSpan) highlightTerms(textSpan, query);
+      }
     });
   };
   const paint = () => {
-    count.textContent = !input.value.trim() ? '' : matches.length ? `${current + 1} of ${matches.length}` : 'No matches';
+    const typed = input.value.trim();
+    count.textContent = !typed ? '' : matches.length ? t(`${current + 1} of ${matches.length}`, `${current + 1} / ${matches.length}`) : t('No matches', 'Eşleşme yok');
     mark();
   };
   const search = () => {
@@ -57,6 +81,8 @@ export function mountTranscriptSearch(list: HTMLOListElement): {
     paint();
   };
 
+  onUiLangChange(localize);
+  localize();
   input.addEventListener('input', search);
   previous.addEventListener('click', () => step(-1));
   next.addEventListener('click', () => step(1));
@@ -81,12 +107,7 @@ export function mountTranscriptSearch(list: HTMLOListElement): {
       count.textContent = '';
       list.querySelectorAll('.find-marker').forEach(marker => marker.remove());
       items().forEach(item => {
-        item.classList.remove('find-match');
-        const marker = document.createElement('span');
-        marker.className = 'find-marker';
-        marker.textContent = 'Match';
-        marker.hidden = true;
-        item.append(marker);
+        item.classList.remove('find-match', 'find-current');
       });
       syncVisibility();
     },

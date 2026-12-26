@@ -1,3 +1,4 @@
+import {t} from '../ui/strings';
 export type PdfPage={page:number,text:string};
 
 export function mountPdfTranscript(speak:(text:string,onEnd?:()=>void)=>void=()=>{}){
@@ -20,7 +21,7 @@ export function mountPdfTranscript(speak:(text:string,onEnd?:()=>void)=>void=()=
     if(!pages.length)return;
     speaking=true;
     const page=pages[currentPage];
-    const text=`Sayfa ${page.page}. ${page.text}`;
+    const text=t(`Page ${page.page}. ${page.text}`,`Sayfa ${page.page}. ${page.text}`);
     if(autoReading){
       speak(text,()=>{
         if(!autoReading)return;
