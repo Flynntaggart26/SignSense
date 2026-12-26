@@ -31,7 +31,7 @@ describe('graph audio',()=>{
   expect(vibrateGraph(40,false)).toBe(false);expect(calls).toHaveLength(0);
   expect(vibrateGraph(40,true)).toBe(true);expect(calls.at(-1)).toBe(40);stopHaptics();expect(calls.at(-1)).toBe(0);vi.unstubAllGlobals();
  });
- it('keeps stopped audio silent and schedules an intersection as one 140 ms chord',async()=>{
+ it('keeps stopped audio silent and schedules an intersection as one 100 ms chord',async()=>{
   class Param {
    value=0;events:Array<{kind:string,value:number,time:number}> = [];
    cancelScheduledValues(time:number){this.events.push({kind:'cancel',value:this.value,time})}
@@ -62,10 +62,10 @@ describe('graph audio',()=>{
   const contexts:FakeContext[]=[];vi.stubGlobal('AudioContext',class extends FakeContext{constructor(){super();contexts.push(this)}});
   const engine=createEngine();await engine.unlock();const ctx=contexts[0],toneGain=ctx.gains[0],cueGain=ctx.gains[1];
   expect(toneGain.gain.value).toBe(0);engine.level(.8);expect(toneGain.gain.value).toBe(0);
-  engine.update({pan:0,hz:440,wave:'sine'});expect(toneGain.gain.value).toBeCloseTo(.12);
+  engine.update({pan:0,hz:440,wave:'sine'});expect(toneGain.gain.value).toBeCloseTo(.08);
   engine.stop();engine.level(1);engine.mute(false);expect(toneGain.gain.value).toBe(0);
   engine.cue({kind:'intersection',curve:'both',x:0,y:0});
-  const chord=ctx.oscillators.slice(1);expect(chord).toHaveLength(3);expect(chord.every(osc=>osc.startAt===5)).toBe(true);expect(chord.every(osc=>Math.abs((osc.stopAt??0)-5.15)<1e-9)).toBe(true);
+  const chord=ctx.oscillators.slice(1);expect(chord).toHaveLength(3);expect(chord.every(osc=>osc.startAt===5)).toBe(true);expect(chord.every(osc=>Math.abs((osc.stopAt??0)-5.11)<1e-9)).toBe(true);
   expect(chord.map(osc=>osc.frequency.value)).toEqual([440,550,660]);
   engine.mute(true);expect(cueGain.gain.value).toBe(0);await engine.dispose();vi.unstubAllGlobals();
  });

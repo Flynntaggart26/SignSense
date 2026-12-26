@@ -1,5 +1,9 @@
 import {parseDesmosData,spokenMath} from './voiceMath';
+import {NEURAL_VOICES,findNeuralVoice} from '../a11y/voices';
+import {getA11y} from '../a11y/index';
 import type {Plot,Curve} from './types';
+
+interface VoiceOption{ value:string; label:string; title?:string; neural?:boolean }
 
 interface LocalRecognition {
  processLocally:boolean;
@@ -19,34 +23,66 @@ export function mountGraphVoice(host:HTMLElement){
  const typed=q<HTMLInputElement>('spoken-text');
  const synth=window.speechSynthesis;
  let recognition:LocalRecognition|undefined, speech:SpeechSynthesisUtterance|undefined;
+ let neuralOff:(()=>void)|undefined;
+ let neuralSpeaking=false;
  const turkish=()=>lang.value==='tr-TR';
  const localVoices=()=>(synth?.getVoices()??[]).filter(v=>v.localService&&v.lang.toLowerCase().startsWith(lang.value.slice(0,2)));
+ const voiceOptions=()=> {
+   const options:VoiceOption[]=[];
+   for(const v of localVoices()){
+     options.push({value:v.voiceURI,label:v.name.replace(/ - (English|Turkish|Türkçe)\b.*$/i,''),title:v.name});
+   }
+   const prefix=lang.value.slice(0,2);
+   for(const def of NEURAL_VOICES){
+     if(!def.lang.toLowerCase().startsWith(prefix))continue;
+     options.push({value:def.key,label:def.name,title:def.description??def.name,neural:true});
+   }
+   return options;
+ };
  function refresh(){
-   const options=localVoices(),previous=voices.value;
-   const preferred=options.find(v=>v.voiceURI===previous)??options.find(v=>/natural|neural/i.test(v.name))??options.find(v=>/zira/i.test(v.name))??options[0];
-   voices.replaceChildren(...options.map(v=>{
-     const label=v.name.replace(/ - (English|Turkish|Türkçe)\b.*$/i,'');
-     const option=new Option(label,v.voiceURI);
-     option.title=v.name;
-     return option;
-   }));
+   const options=voiceOptions(),previous=voices.value;
+   const preferred=options.find(o=>o.value===previous)??options.find(o=>/natural|neural/i.test(o.label))??options.find(o=>/zira/i.test(o.label))??options.find(o=>!o.neural);
+   voices.replaceChildren(...options.map(o=>new Option(o.label,o.value)));
    if(!preferred)voices.add(new Option('No local voice',''));
    q<HTMLButtonElement>('voice-preview').disabled=!preferred;
-   if(preferred)voices.value=preferred.voiceURI;
+   if(preferred)voices.value=preferred.value;
+   else voices.value='';
    voices.disabled=!preferred;
-   status.textContent=preferred?'Speech stays on this device.':turkish()?'Türkçe ses bulunamadı. Sistem ayarlarından Türkçe ses yükleyin.':'No local English voice installed.';
+   status.textContent=!preferred?(turkish()?'Türkçe ses bulunamadı. Sistem ayarlarından Türkçe ses yükleyin.':'No local English voice installed.'):(preferred.neural?'Speech uses the selected voice model.':'Speech stays on this device.');
  }
  refresh();
  synth?.addEventListener('voiceschanged',refresh);
  function cancel(){
    const rec=recognition;recognition=undefined;if(rec)stop.disabled=true;rec?.abort();listen.textContent='Speak equation';
    if(speech){speech=undefined;synth.cancel();stop.disabled=true}
+   if(neuralSpeaking){
+     const a11y=getA11y();
+     if(a11y)a11y.tts.stop();
+     neuralSpeaking=false;
+     if(neuralOff)neuralOff();
+   }
  }
  const quiet=()=>q<HTMLInputElement>('mute').checked||q<HTMLInputElement>('quiet').checked||!Number(q<HTMLInputElement>('level').value);
  function say(text:string){
    cancel();
    if(quiet())return;
-   const voice=localVoices().find(v=>v.voiceURI===voices.value);
+   const selected=voices.value;
+   if(selected.startsWith('neural:')){
+     const a11y=getA11y();
+     const def=findNeuralVoice(selected);
+     if(a11y&&def){
+       a11y.tts.stop();
+       a11y.tts.selectVoice(selected);
+       const tts=a11y.tts;
+       stop.disabled=false;
+       neuralSpeaking=true;
+       if(neuralOff)neuralOff();
+       neuralOff=tts.subscribe((event)=>{if(event.type==='done'){stop.disabled=true;neuralSpeaking=false}});
+       tts.speak(text);
+       return;
+     }
+   }
+   const voice=localVoices().find(v=>v.voiceURI===selected);
    if(!voice||!synth){refresh();return}
    const utterance=new SpeechSynthesisUtterance(text);
    utterance.lang=voice.lang;utterance.voice=voice;utterance.volume=Number(q<HTMLInputElement>('level').value);

@@ -9,7 +9,16 @@ export function tone(bounds:Bounds,x:number,y:number|null):Tone|null {
  return {pan:Math.max(-1,Math.min(1,2*u-1)),hz:Math.max(220,Math.min(880,220*4**v)),wave:y<0?'triangle':'sine'};
 }
 
-const FADE_SECONDS=.008;
+// Longer fades and gentler gains make graph audio softer and less abrupt.
+const FADE_SECONDS=.05;
+// Slow parameter sweeps keep the tone from clicking between points.
+const SMOOTH_TIME=.12;
+// Tone output gain and cue peak, scaled down from the old harsh values.
+const TONE_GAIN=.1;
+const CUE_PEAK=.45;
+// Cue bursts are shorter and softer than before.
+const CUE_SHORT_SECONDS=.06;
+const CUE_LONG_SECONDS=.1;
 type CueVoice={oscillator:OscillatorNode;gain:GainNode};
 
 export function createEngine(){
@@ -99,18 +108,18 @@ export function createEngine(){
   if(!context||!toneOutput)return;
   const now=context.currentTime;
   toneActive=!!value&&!muted;
-  ramp(toneOutput.gain,toneActive?levelValue*.15:0,now);
+  ramp(toneOutput.gain,toneActive?levelValue*TONE_GAIN:0,now);
   if(!value||muted){stopTone();return}
   makeVoice(value.wave);
-  toneOscillator!.frequency.setTargetAtTime(value.hz,now,.012);
-  if(panner)panner.pan.setTargetAtTime(value.pan,now,.012);
+  toneOscillator!.frequency.setTargetAtTime(value.hz,now,SMOOTH_TIME);
+  if(panner)panner.pan.setTargetAtTime(value.pan,now,SMOOTH_TIME);
  };
 
  const cue=(point:Point)=>{
   if(!context||!cueOutput||muted)return;
   const frequencies=point.kind==='intersection'?[440,550,660]:point.kind==='root'?[760]:point.kind==='max'?[660,830]:[440,330];
   const now=context.currentTime;
-  const duration=point.kind==='intersection'?.14:.08;
+  const duration=point.kind==='intersection'?CUE_LONG_SECONDS:CUE_SHORT_SECONDS;
   for(const frequency of frequencies){
    const oscillator=context.createOscillator();
    const voice=context.createGain();
@@ -119,8 +128,10 @@ export function createEngine(){
    voice.gain.value=0;
    oscillator.connect(voice);
    voice.connect(cueOutput);
-   ramp(voice.gain,.55,now);
-   voice.gain.setValueAtTime(.55,now+duration-FADE_SECONDS);
+   const attack=Math.min(FADE_SECONDS,duration/2);
+   const release=Math.min(FADE_SECONDS,duration/2);
+   ramp(voice.gain,CUE_PEAK,now,attack);
+   voice.gain.setValueAtTime(CUE_PEAK,now+duration-release);
    voice.gain.linearRampToValueAtTime(0,now+duration);
    oscillator.start(now);
    oscillator.stop(now+duration+.01);
@@ -138,14 +149,14 @@ export function createEngine(){
    levelValue=Math.max(0,Math.min(1,value));
    if(!context)return;
    const now=context.currentTime;
-   ramp(toneOutput!.gain,toneActive&&!muted?levelValue*.15:0,now);
+   ramp(toneOutput!.gain,toneActive&&!muted?levelValue*TONE_GAIN:0,now);
    ramp(cueOutput!.gain,muted?0:levelValue*.4,now);
   },
   mute(value:boolean){
    muted=value;
    if(!context)return;
    const now=context.currentTime;
-   ramp(toneOutput!.gain,toneActive&&!muted?levelValue*.15:0,now);
+   ramp(toneOutput!.gain,toneActive&&!muted?levelValue*TONE_GAIN:0,now);
    ramp(cueOutput!.gain,muted?0:levelValue*.4,now);
    if(muted)stopCues();
   },

@@ -62,7 +62,7 @@ export function mountGraph(host: HTMLElement): {
         <button type="button" id="graph-listen">Speak equation</button>
         <label>Typed equation <input id="graph-spoken-text" placeholder="x squared minus 4"></label><button type="button" id="graph-apply-spoken">Plot typed equation</button>
         <label>Read aloud voice <select id="graph-voice"></select></label><button type="button" id="graph-voice-preview">Preview voice</button>
-        <p id="graph-voice-status" role="status">Speech uses voices installed on this device.</p>
+        <p id="graph-voice-status" role="status">Speech uses installed or neural voice models.</p>
         <label>Desmos LaTeX or JSON <textarea id="graph-desmos-json" rows="3" placeholder="Paste getExpressions() JSON"></textarea></label><button type="button" id="graph-desmos-import">Import expressions</button>
         <label>Desmos API key, optional <input type="password" id="graph-desmos-key" autocomplete="off"></label><button type="button" id="graph-desmos-connect">Connect official calculator</button>
         <p>Connecting loads Desmos online. Only equations entered in the calculator go to Desmos. Pasting data works offline.</p></div>
