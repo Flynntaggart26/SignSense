@@ -589,3 +589,90 @@ body{
 #app .session-tools .snapshot-import input{max-width:100%;padding:4px}
 #app .session-tools #snapshot-status,#app .session-tools #find-handout-count{font-size:12px;color:#aebdd0;overflow-wrap:anywhere}
 
+
+/* ---------- UI/UX polish: notifications, motion, loading and empty states ---------- */
+/* Accessible toast layer (aria-live messages also remain in their original status slots). */
+#app .toast-region{
+  position:fixed;right:16px;bottom:16px;z-index:1000;display:flex;flex-direction:column;align-items:flex-end;gap:10px;
+  width:min(360px,calc(100vw - 24px));pointer-events:none;
+}
+#app .toast{
+  display:flex;align-items:flex-start;gap:10px;width:100%;padding:10px 10px 10px 14px;border-radius:14px;
+  border:1px solid var(--line-strong);background:#111a2b;color:#eef3fb;
+  box-shadow:0 16px 40px rgba(0,0,0,.5);pointer-events:auto;animation:toast-in .26s var(--ease);
+}
+#app .toast[data-tone=success]{border-color:rgba(91,232,200,.42);background:#0e1f20}
+#app .toast[data-tone=error]{border-color:rgba(255,155,176,.45);background:#24141c}
+#app .toast.is-leaving{animation:toast-out .18s var(--ease) forwards}
+#app .toast-message{margin:0;flex:1;min-width:0;font-size:13px;line-height:1.45;color:#e9eff9;overflow-wrap:anywhere}
+#app .toast[data-tone=success] .toast-message{color:#d8fff6}
+#app .toast[data-tone=error] .toast-message{color:#ffd7df}
+#app .toast-dismiss{
+  flex:none;display:grid;place-items:center;min-width:32px;min-height:32px;padding:0;border-radius:9px;
+  background:transparent;border:1px solid transparent;color:#b8c6db;font-size:18px;line-height:1;
+}
+#app .toast-dismiss:hover:not(:disabled){background:rgba(255,255,255,.08);border-color:var(--quiet-line);color:#fff;transform:none}
+@keyframes toast-in{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes toast-out{to{opacity:0;transform:translateY(6px) scale(.98)}}
+
+/* Reader loading: slim progress bar plus a calm skeleton while a document renders. */
+#app #reader[data-loading=true]{cursor:progress}
+#app #reader .pdf-loading-bar{
+  position:sticky;top:0;z-index:2;height:3px;margin:0 0 14px;border-radius:999px;background-color:#2a3a52;
+  background-image:linear-gradient(90deg,rgba(91,232,200,.12),#5be8c8,rgba(91,232,200,.12));
+  background-size:200% 100%;animation:loading-sweep 1.15s linear infinite;
+}
+#app #reader .pdf-skeleton{display:grid;justify-items:center;gap:18px;padding:4px 0 18px}
+#app #reader .pdf-skeleton-label{margin:0;font-size:13px;font-weight:600;letter-spacing:.01em;color:#aebdd0}
+#app #reader .pdf-skeleton-page{
+  width:min(100%,704px);height:clamp(150px,26vh,260px);border-radius:8px;border:1px solid var(--line);
+  background-color:#151f31;
+  background-image:linear-gradient(100deg,#151f31 30%,#20304a 50%,#151f31 70%);
+  background-size:200% 100%;animation:skeleton-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes loading-sweep{from{background-position:200% 0}to{background-position:-200% 0}}
+@keyframes skeleton-shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+
+/* Card deck: gentle turn motion on navigation and a real empty state. */
+#app #cards .flashcard{transform-origin:50% 50%}
+#app #cards .flashcard.is-flipping{animation:card-turn .34s var(--ease)}
+@keyframes card-turn{
+  0%{transform:perspective(1200px) rotateY(-10deg) translateY(8px) scale(.985);opacity:.55}
+  55%{transform:perspective(1200px) rotateY(4deg) translateY(-2px) scale(1.005);opacity:1}
+  100%{transform:none;opacity:1}
+}
+#app #cards[data-empty=true] .flashcard{
+  border-style:dashed;border-color:var(--line-strong);background:rgba(255,255,255,.02);box-shadow:none;
+  background-image:none;text-align:center;justify-content:center;gap:10px;
+}
+#app #cards[data-empty=true] #card-count{background:rgba(255,255,255,.05);border-color:var(--quiet-line);color:#b9c7db}
+#app #cards[data-empty=true] #card-text{
+  font-size:clamp(18px,2.2vw,24px);font-weight:650;letter-spacing:-.01em;line-height:1.35;color:#dbe5f3;max-width:46ch;
+}
+#app #cards[data-empty=true] #card-hint{color:#9aa9bf}
+#app #cards #card-find-count[data-empty=true],#app #find-handout-count[data-empty=true],#app #saved-filter-count[data-empty=true]{color:#ffd27d}
+
+/* Focus and scroll polish. */
+#app :is(.tab,.desk-nav button):focus-visible{outline-offset:1px;box-shadow:0 0 0 5px rgba(7,10,17,.92),0 0 0 7px rgba(255,211,106,.32)}
+#app .passage-links button:active:not(:disabled),#app .tab:active:not(:disabled){transform:scale(.985)}
+#app #reader::-webkit-scrollbar{width:10px;height:10px}
+#app #reader::-webkit-scrollbar-thumb{background:#2a3a52;border-radius:999px;border:2px solid transparent;background-clip:content-box}
+#app #reader::-webkit-scrollbar-thumb:hover{background:#3d5274;background-clip:content-box}
+
+@media(max-width:480px){
+  #app .toast-region{right:10px;bottom:10px;left:10px;width:auto;align-items:stretch}
+}
+
+@media(prefers-reduced-motion:reduce){
+  #app .toast,#app .toast.is-leaving,#app #reader .pdf-loading-bar,#app #reader .pdf-skeleton-page,#app #cards .flashcard.is-flipping{animation:none!important}
+  #app .toast{opacity:1;transform:none}
+}
+@media(forced-colors:active){
+  #app .toast{border:1px solid CanvasText;background:Canvas;color:CanvasText}
+  #app .toast-message,#app .toast[data-tone=success] .toast-message,#app .toast[data-tone=error] .toast-message{color:CanvasText}
+  #app .toast-dismiss{color:ButtonText;border-color:ButtonText}
+  #app #reader .pdf-loading-bar{background:Highlight;border:1px solid Highlight}
+  #app #reader .pdf-skeleton-page{border:1px dashed CanvasText;background:transparent}
+  #app #cards[data-empty=true] .flashcard{border:2px dashed CanvasText;background:Canvas}
+}
+

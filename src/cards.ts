@@ -22,13 +22,22 @@ export function mountCards(host:HTMLElement,reader:Reader){
   return mine.filter(c=>foldSearchText(c.question+' '+c.answer).includes(n));
  };
  const shownDeck=()=>deck===mine&&needle()?matching():deck;
- function render(){
+ function render(animate=false){
   const shown=shownDeck();
   if(index>=shown.length)index=Math.max(0,shown.length-1);
   q('#sample-deck').setAttribute('aria-pressed',String(deck===samples));
   q('#mine-deck').setAttribute('aria-pressed',String(deck===mine));
   host.dataset.face=flipped?'answer':'question';
   const c=shown[index];
+  host.dataset.empty=String(!c);
+  if(animate&&c){
+   const card=q('.flashcard');
+   card.classList.remove('is-flipping');
+   if(!(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches)){
+    void card.offsetWidth;
+    card.classList.add('is-flipping');
+   }
+  }
   const count=q('#card-count');
   count.textContent=!shown.length?t('EMPTY DECK','BOŞ DESTE'):shown===samples?t(`SAMPLE CARD ${index+1} OF ${shown.length}`,`ÖRNEK KART ${index+1} / ${shown.length}`):t(`MY CARD ${index+1} OF ${shown.length}`,`KARTIM ${index+1} / ${shown.length}`);
   const cardText=q('#card-text');
@@ -37,7 +46,9 @@ export function mountCards(host:HTMLElement,reader:Reader){
   const hint=q('#card-hint');
   hint.textContent=c?(flipped?t('Answer','Cevap'):t('Question','Soru')):(deck===mine&&needle()?t('No cards match your search.','Aramanızla eşleşen kart yok.'):t('My cards stays on this device for this session.','Kartlarım bu oturum boyunca bu cihazda kalır.'));
   const filterCount=q('#card-find-count');
-  filterCount.textContent=!needle()?'':t(`${matching().length} of ${mine.length} cards match`,`${mine.length} karttan ${matching().length} tanesi eşleşiyor`);
+  const matchCount=needle()?matching().length:0;
+  filterCount.dataset.empty=String(!!needle()&&!matchCount);
+  filterCount.textContent=!needle()?'':t(`${matchCount} of ${mine.length} cards match`,`${mine.length} karttan ${matchCount} tanesi eşleşiyor`);
   q<HTMLButtonElement>('#source-return').hidden=!c||!flipped||!c.sourceId;
   if(root.dataset.tab==='Cards')for(const id of ['flip','back','next']){
    const button=root.querySelector<HTMLButtonElement>(`.actions #${id}`);
@@ -51,7 +62,7 @@ export function mountCards(host:HTMLElement,reader:Reader){
   if(cmd==='flip')flipped=!flipped;
   else if(cmd==='next'){index=(index+1)%shown.length;flipped=false;}
   else if(cmd==='back'){index=(index-1+shown.length)%shown.length;flipped=false;}
-  render();
+  render(true);
  };
  q('#card-find').addEventListener('input',()=>{query=q<HTMLInputElement>('#card-find').value;index=0;flipped=false;render();});
  q('#sample-deck').onclick=()=>{deck=samples;index=0;flipped=false;render();};
@@ -69,7 +80,7 @@ export function mountCards(host:HTMLElement,reader:Reader){
  localize();
  return {
   isEmpty:()=>!shownDeck().length,
-  add(card:Card){if(mine.some(c=>c.question===card.question&&c.sourceId===card.sourceId))return;mine.push({...card});deck=mine;index=mine.length-1;flipped=false;render();},
+  add(card:Card){if(mine.some(c=>c.question===card.question&&c.sourceId===card.sourceId))return;mine.push({...card});deck=mine;index=mine.length-1;flipped=false;render(true);},
   move,
   clearMine(){mine.splice(0);if(deck===mine){index=0;flipped=false;}render();},
   hasMine:()=>mine.length>0,

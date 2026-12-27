@@ -8,6 +8,7 @@ import {mountSwitch} from './switch';
 import {getA11y} from './a11y/index';
 import {createSnapshot,parseSnapshot,downloadSnapshot,snapshotFilename,currentGraphSnapshot,applyGraphSnapshot,SNAPSHOT_MAX_BYTES,type SnapshotTab} from './snapshot';
 import {getUiLang,setUiLang,t,onUiLangChange} from './ui/strings';
+import {toast} from './ui/toast';
 import {foldSearchText,highlightTerms} from './search';
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -48,6 +49,16 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
  </main>`;
  let section='PDF',card=0,face=false,pdfUrl:string|undefined,videoUrl:string|undefined,pdfLoad:Promise<boolean>|undefined;
  const q=<T extends HTMLElement>(s:string)=>root.querySelector<T>(s)!;
+ const reportReplacement=(message:string,tone:'info'|'success'|'error'='error')=>{
+  // The toast carries the live region message; keep the inline slot clear so
+  // errors are not announced (or matched by text) twice.
+  q('#replacement-status').textContent='';
+  if(message)toast(message,{tone});
+ };
+ const reportSnapshot=(message:string,tone:'success'|'error')=>{
+  q('#snapshot-status').textContent=message;
+  toast(message,{tone});
+ };
  const setTab=(tab:string)=>{if(section==='Lecture'&&tab!=='Lecture')lecture.leave();section=tab;root.dataset.tab=tab;delete root.dataset.switchMenu;root.querySelectorAll('.tab').forEach(b=>{const active=(b as HTMLElement).dataset.tab===tab;b.classList.toggle('active',active);b.setAttribute('aria-current',active?'page':'false');});q('#reader').hidden=tab!=='PDF';q('#cards').hidden=tab!=='Cards';q('#lecture').hidden=tab!=='Lecture';q('#mode').textContent=tab==='PDF'?'Türkiye, in layers':tab==='Cards'?t('Flashcards','Kartlar'):t('Lecture','Ders');q('#hint').textContent=tab==='PDF'?t('Select a passage to focus it','Odaklamak için bir pasaj seçin'):tab==='Cards'?t('Flip a card to check your answer.','Yanıtı görmek için kartı çevirin.'):!video.poster?t('Local video','Yerel video'):t('A short captioned lesson','Altyazılı kısa bir ders');q<HTMLButtonElement>('.actions #back').hidden=tab==='Lecture';q<HTMLButtonElement>('.actions #next').hidden=tab==='Lecture';q<HTMLButtonElement>('#mark').hidden=tab!=='PDF';q<HTMLButtonElement>('.actions #flip').hidden=tab==='PDF';
    // The footer is shared. An empty card deck must not disable lecture playback or PDF navigation.
    for(const button of root.querySelectorAll<HTMLButtonElement>('.actions #flip,.actions #next,.actions #back')){
@@ -81,7 +92,38 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
    task = undefined;
    if (previous) void previous.destroy().catch(() => {});
    setMarkable(false);
+   host.dataset.loading = 'false';
+   host.removeAttribute('aria-busy');
+   for (const el of host.querySelectorAll('.pdf-loading-bar,.pdf-skeleton')) el.remove();
    host.replaceChildren();
+ };
+ const clearReaderLoading = () => {
+   for (const el of host.querySelectorAll('.pdf-loading-bar,.pdf-skeleton')) el.remove();
+ };
+ const setReaderLoading = (loading: boolean) => {
+   host.dataset.loading = String(loading);
+   host.setAttribute('aria-busy', String(loading));
+   clearReaderLoading();
+   if (!loading) return;
+   const bar = document.createElement('div');
+   bar.className = 'pdf-loading-bar';
+   bar.setAttribute('aria-hidden', 'true');
+   host.prepend(bar);
+   // Keep an already-visible document in place while a replacement renders.
+   if (host.querySelector('.pdf-page,.text-lines')) return;
+   const skeleton = document.createElement('div');
+   skeleton.className = 'pdf-skeleton';
+   skeleton.setAttribute('aria-hidden', 'true');
+   const label = document.createElement('p');
+   label.className = 'pdf-skeleton-label';
+   label.textContent = t('Opening document…', 'Belge açılıyor…');
+   skeleton.append(label);
+   for (let i = 0; i < 2; i++) {
+     const page = document.createElement('div');
+     page.className = 'pdf-skeleton-page';
+     skeleton.append(page);
+   }
+   host.append(skeleton);
  };
  options.signal?.addEventListener('abort',releasePdf,{once:true});
  const drawDoc = async (doc: PDFDocumentProxy, owner: PDFDocumentLoadingTask, target:HTMLElement, ticket:number) => {
@@ -93,7 +135,7 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
    const pages = new Map<HTMLCanvasElement, () => Promise<void>>();
    const fail = () => {
      if (task !== owner) return;
-     q('#replacement-status').textContent = t('Could not render this page','Bu sayfa oluşturulamadı');
+     reportReplacement(t('Could not render this page','Bu sayfa oluşturulamadı'), 'error');
    };
    if (doc.numPages > 2) {
      observer = new IntersectionObserver(entries => {
@@ -202,6 +244,7 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
  };
  const openPdf = async (url:string):Promise<boolean> => {
    const ticket=++request,owner=pdfjs.getDocument(url),target=document.createElement('div');
+   setReaderLoading(true);
    try {
      const doc=await owner.promise;
      if(ticket!==request){await owner.destroy();return false;}
@@ -210,21 +253,25 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
      releasePdf();task=owner;observer=staged.observer;
      renders=staged.renders;
      host.replaceChildren(...target.childNodes);marks.clear();deck.clearMine();renderMarks();
-     reader.go(host.querySelector<HTMLElement>('[data-passage]')!.dataset.passage!);host.scrollTo({top:0,behavior:'instant'});return true;
-   }catch{await owner.destroy().catch(()=>{});if(ticket===request)q('#replacement-status').textContent=t('Could not open document','Belge açılamadı');return false;}
+     reader.go(host.querySelector<HTMLElement>('[data-passage]')!.dataset.passage!);host.scrollTo({top:0,behavior:'instant'});
+     setReaderLoading(false);
+     return true;
+   }catch{await owner.destroy().catch(()=>{});if(ticket===request){setReaderLoading(false);reportReplacement(t('Could not open document','Belge açılamadı'),'error');}return false;}
  };
  const replaceSource=async(file:File|string):Promise<boolean>=>{
-   q('#replacement-status').textContent='';
+   reportReplacement('');
    if(typeof file==='string'){
      const paragraphs=file.trim().split(/\n\s*\n/).map(p=>p.trim()).filter(Boolean);
-     if(!paragraphs.length){q('#replacement-status').textContent=t('Enter some text','Biraz metin girin');return false;}
+     if(!paragraphs.length){reportReplacement(t('Enter some text','Biraz metin girin'),'error');return false;}
      ++request;releasePdf();const layer=document.createElement('div');layer.className='text-lines';
      paragraphs.forEach((text,i)=>{const p=document.createElement('p');p.textContent=text;p.dataset.page='1';p.dataset.passage=generation+':1:'+(i+1);p.tabIndex=-1;p.onclick=p.onfocus=()=>reader.go(p.dataset.passage!);layer.append(p);});
      host.append(layer);marks.clear();deck.clearMine();renderMarks();reader.view('reading');reader.go(layer.firstElementChild!.getAttribute('data-passage')!);
-     if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=undefined;return true;
+     if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=undefined;
+     toast(t('Document opened.','Belge açıldı.'),{tone:'success'});
+     return true;
    }
    const url=URL.createObjectURL(file),ok=await openPdf(url);
-   if(ok){if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=url;deck.clearMine();}else URL.revokeObjectURL(url);return ok;
+   if(ok){if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=url;deck.clearMine();toast(t('Document opened.','Belge açıldı.'),{tone:'success'});}else URL.revokeObjectURL(url);return ok;
  };
  const dispatch = (command: Command) => {
    if (root.dataset.collecting === 'true') return;
@@ -332,7 +379,8 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
  const applySearchMarks=()=>{for(const el of handoutElements())highlightTerms(el,findQuery);};
  const findCount=q('#find-handout-count');
  const updateFindCount=()=>{
-   if(!findQuery.trim()){findCount.textContent='';return;}
+   if(!findQuery.trim()){findCount.textContent='';findCount.dataset.empty='false';return;}
+   findCount.dataset.empty=String(!findMatches.length);
    findCount.textContent=findMatches.length?t(`${findIndex+1} of ${findMatches.length}`,`${findIndex+1} / ${findMatches.length}`):t('No matches','Eşleşme yok');
  };
  const runFind=(jump:boolean)=>{
@@ -371,13 +419,13 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
      if(savedQuery.trim())highlightTerms(excerpt,savedQuery,'saved-hit');
      const select=document.createElement('button');select.textContent=t(`Saved item ${index+1}`,`İşaretli öğe ${index+1}`);select.setAttribute('aria-label',t(`Saved item ${index+1}: page ${passage.page}, ${passage.text}`,`İşaretli öğe ${index+1}: sayfa ${passage.page}, ${passage.text}`));select.id='saved-item-'+passage.id;select.dataset.action='saved-item';select.onclick=()=>{root.dataset.switchSaved=passage.id;back.hidden=false;make.hidden=false;};const back=document.createElement('button');back.textContent=t('Return to passage','Pasaja dön');back.id='return-'+passage.id;back.dataset.action='return-passage';back.hidden=root.dataset.switchActive==='true';back.onclick=()=>{setTab('PDF');reader.go(passage.id);closeSaved();};const make=document.createElement('button');make.textContent=t('Make card','Kart oluştur');make.id='make-card-'+passage.id;make.dataset.action='make-card';make.hidden=root.dataset.switchActive==='true';make.onclick=()=>{const editor=q<HTMLDialogElement>('#card-editor');q<HTMLInputElement>('#card-question').value=t(`What did you highlight on page ${passage.page}?`,`Sayfa ${passage.page} için ne işaretlediniz?`);q<HTMLTextAreaElement>('#card-answer').value=passage.text;q('#card-source').textContent=t(`Page ${passage.page}: ${passage.text}`,`Sayfa ${passage.page}: ${passage.text}`);editor.dataset.source=passage.id;editor.showModal();};const remove=document.createElement('button');remove.textContent=t('Remove','Kaldır');remove.onclick=()=>{const position=Array.from(list.children).indexOf(item);marks.toggle(passage);renderMarks();(list.children[position]?.querySelector('button')??q('#saved-heading')).focus();};item.append(excerpt,select,back,make,remove);list.append(item);
    }
+   filterCount.dataset.empty=String(!!needle&&!shown);
    filterCount.textContent=!needle?'':shown?t(`${shown} of ${saved.length} saved passages`,`${saved.length} işaretli pasajdan ${shown} tanesi`):t('No matching saved passages','Eşleşen işaretli pasaj yok');
  }
  savedFilter.addEventListener('input',renderMarks);
  host.addEventListener('passagechange',()=>q('#mark').setAttribute('aria-pressed',String(marks.list().some(p=>p.id===reader.current()?.id))));
  q('#saved-passages').onclick=()=>{renderMarks();q('#saved-panel').hidden=false;q('#saved-heading').focus();};q('#close-saved').onclick=closeSaved;
  q('#undo-highlight').onclick=()=>{marks.undo();renderMarks();};
- const snapshotStatus=q('#snapshot-status');
  q<HTMLButtonElement>('#snapshot-export').onclick=()=>{
    try{
      const a11y=getA11y(),passage=reader.current();
@@ -388,8 +436,8 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
        preferences:{uiLang:getUiLang(),autoRead:a11y?.autoRead.enabled()??false,voice:a11y?.tts.selectedVoice()||null},
      });
      downloadSnapshot(snapshot);
-     snapshotStatus.textContent=t(`Session exported as ${snapshotFilename()}.`,`Oturum ${snapshotFilename()} olarak dışa aktarıldı.`);
-   }catch(error){snapshotStatus.textContent=t('Export failed: ','Dışa aktarma başarısız: ')+(error instanceof Error?error.message:String(error));}
+     reportSnapshot(t(`Session exported as ${snapshotFilename()}.`,`Oturum ${snapshotFilename()} olarak dışa aktarıldı.`),'success');
+   }catch(error){reportSnapshot(t('Export failed: ','Dışa aktarma başarısız: ')+(error instanceof Error?error.message:String(error)),'error');}
  };
  const importInput=q<HTMLInputElement>('#snapshot-import');
  importInput.onchange=async()=>{
@@ -417,8 +465,8 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
          ??handoutElements().find(el=>Number(el.dataset.page)===snapshot.reading.page)?.dataset.passage;
        if(target)reader.go(target);
      }
-     snapshotStatus.textContent=t('Session imported.','Oturum içe aktarıldı.');
-   }catch(error){snapshotStatus.textContent=t('Import failed: ','İçe aktarma başarısız: ')+(error instanceof Error?error.message:String(error));}
+     reportSnapshot(t('Session imported.','Oturum içe aktarıldı.'),'success');
+   }catch(error){reportSnapshot(t('Import failed: ','İçe aktarma başarısız: ')+(error instanceof Error?error.message:String(error)),'error');}
  };
  // pdf-transcript-open handler removed - button not in DOM
  const paste=q<HTMLDialogElement>('#paste-dialog'),confirmation=q<HTMLDialogElement>('#replace-dialog');
@@ -451,7 +499,7 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
  const hasFiles=(e:DragEvent)=>Array.from(e.dataTransfer?.types??[]).includes('Files');
  dropZone.addEventListener('dragover',e=>{if(!hasFiles(e))return;e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect='copy';dropZone.dataset.dropping='true';});
  dropZone.addEventListener('dragleave',e=>{if(e.target===dropZone||!dropZone.contains(e.relatedTarget as Node|null))delete dropZone.dataset.dropping;});
- dropZone.addEventListener('drop',e=>{if(!hasFiles(e))return;e.preventDefault();delete dropZone.dataset.dropping;const f=e.dataTransfer?.files?.[0];if(!f)return;if(f.type==='application/pdf'||/\.pdf$/i.test(f.name))requestReplacement(f);else q('#replacement-status').textContent=t('Drop a PDF file to open it.','Açmak için bir PDF dosyası bırakın.');});
+ dropZone.addEventListener('drop',e=>{if(!hasFiles(e))return;e.preventDefault();delete dropZone.dataset.dropping;const f=e.dataTransfer?.files?.[0];if(!f)return;if(f.type==='application/pdf'||/\.pdf$/i.test(f.name))requestReplacement(f);else reportReplacement(t('Drop a PDF file to open it.','Açmak için bir PDF dosyası bırakın.'),'error');});
  window.addEventListener('pagehide',event=>{releasePdf();if(event.persisted){video.pause();return;}if(pdfUrl)URL.revokeObjectURL(pdfUrl);if(videoUrl)URL.revokeObjectURL(videoUrl);},options.signal?{signal:options.signal}:undefined);
  window.addEventListener('pageshow',event=>{if(event.persisted)void openPdf(pdfUrl??'./demo/notes.pdf');},options.signal?{signal:options.signal}:undefined);
  resets.set(root,async()=>{setTab('PDF');deck.reset();q('#reader').scrollTop=0;if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=undefined;q<HTMLInputElement>('#pdf-file').value='';const pdfReady=openPdf('./demo/notes.pdf');video.pause();video.poster=originalPoster;video.append(track);caption.textContent=originalCaption;if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl=undefined;q<HTMLInputElement>('#video-file').value='';video.src='./demo/lesson.mp4';video.load();video.currentTime=0;return await pdfReady;});
