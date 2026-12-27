@@ -1,15 +1,36 @@
 import {mountTranscriptSearch} from './transcriptSearch';
+import {t,onUiLangChange} from './ui/strings';
 
 export function mountLecture(video:HTMLVideoElement,host:HTMLElement){
- const controls=document.createElement('section');controls.className='lecture-tools';controls.setAttribute('aria-label','Lecture tools');controls.innerHTML='<button id="captions" data-action="captions" type="button">Captions</button><button id="transcript-toggle" aria-controls="transcript" aria-expanded="false" data-action="transcript-toggle" type="button">Transcript</button><button id="back-ten" data-action="back-ten" type="button">Back 10 seconds</button><label>Playback speed<select id="playback-speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></label><label>Caption file<input id="caption-file" type="file" accept=".vtt,text/vtt"></label><p id="transcript-status" role="status"></p><ol id="transcript" hidden></ol>';
- host.append(controls);const q=<T extends HTMLElement>(s:string)=>controls.querySelector<T>(s)!;const search=mountTranscriptSearch(q<HTMLOListElement>('#transcript'));let token=0,captionUrl:string|undefined,sourceUrl:string|undefined,disposed=false;const events=new AbortController();const root=host.closest<HTMLElement>('#app');const playButton=root?.querySelector<HTMLButtonElement>('.actions #flip');
- const track=()=>video.textTracks[0];const clear=()=>{q<HTMLOListElement>('#transcript').replaceChildren();search.setCues([]);q('#transcript-status').textContent='No captions available';};
- const render=()=>{if(disposed)return;const ticket=++token,t=track(),list=q<HTMLOListElement>('#transcript');search.setCues([]);list.replaceChildren();if(!t){q('#transcript-status').textContent='No captions available';return;}t.mode='hidden';const cues=Array.from(t.cues??[]) as VTTCue[];if(!cues.length){q('#transcript-status').textContent='No captions available';return;}q('#transcript-status').textContent='';cues.forEach((cue,index)=>{const item=document.createElement('li'),button=document.createElement('button');button.type='button';button.id=`transcript-cue-${index+1}`;button.dataset.action='transcript-cue';button.setAttribute('aria-label',`${Math.floor(cue.startTime/60)}:${String(Math.floor(cue.startTime%60)).padStart(2,'0')} ${cue.text}`);const time=document.createElement('span');
+ const controls=document.createElement('section');controls.className='lecture-tools';controls.setAttribute('aria-label','Lecture tools');controls.innerHTML='<button id="captions" data-action="captions" type="button">Captions</button><button id="transcript-toggle" aria-controls="transcript" aria-expanded="false" data-action="transcript-toggle" type="button">Transcript</button><button id="back-ten" data-action="back-ten" type="button">Back 10 seconds</button><label>Playback speed<select id="playback-speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></label><label>Caption file<input id="caption-file" type="file" accept=".vtt,text/vtt"></label><p id="transcript-status" role="status"></p><ol id="transcript" hidden></ol>';host.append(controls);const q=<T extends HTMLElement>(s:string)=>controls.querySelector<T>(s)!;const search=mountTranscriptSearch(q<HTMLOListElement>('#transcript'));let token=0,captionUrl:string|undefined,sourceUrl:string|undefined,disposed=false;const events=new AbortController();const root=host.closest<HTMLElement>('#app');const playButton=root?.querySelector<HTMLButtonElement>('.actions #flip');
+ video.setAttribute('aria-label',t('Lesson video','Ders videosu'));
+ const localize=()=>{
+  q<HTMLButtonElement>('#captions').textContent=t('Captions','Altyazı');
+  q<HTMLButtonElement>('#transcript-toggle').textContent=t('Transcript','Transkript');
+  q<HTMLButtonElement>('#back-ten').textContent=t('Back 10 seconds','10 saniye geri');
+  for(const label of controls.querySelectorAll('label')){
+    const first=label.firstChild;
+    if(first&&first.nodeType===Node.TEXT_NODE&&first.textContent){
+      const txt=first.textContent.trim();
+      if(txt==='Playback speed')first.textContent=t('Playback speed','Oynatma hızı')+' ';
+      else if(txt==='Caption file')first.textContent=t('Caption file','Altyazı dosyası')+' ';
+    }
+  }
+ };
+ localize();onUiLangChange(localize);
+ const track=()=>video.textTracks[0];const clear=()=>{q<HTMLOListElement>('#transcript').replaceChildren();search.setCues([]);q('#transcript-status').textContent=t('No captions available','Altyazı yok');};
+ const render=()=>{if(disposed)return;const ticket=++token,trk=track(),list=q<HTMLOListElement>('#transcript');search.setCues([]);list.replaceChildren();if(!trk){q('#transcript-status').textContent=t('No captions available','Altyazı yok');return;}trk.mode='hidden';const cues=Array.from(trk.cues??[]) as VTTCue[];if(!cues.length){q('#transcript-status').textContent=t('No captions available','Altyazı yok');return;}q('#transcript-status').textContent='';cues.forEach((cue,index)=>{const item=document.createElement('li'),button=document.createElement('button');button.type='button';button.id=`transcript-cue-${index+1}`;button.dataset.action='transcript-cue';button.setAttribute('aria-label',`${Math.floor(cue.startTime/60)}:${String(Math.floor(cue.startTime%60)).padStart(2,'0')} ${cue.text}`);const time=document.createElement('span');
  time.textContent=Math.floor(cue.startTime/60)+':'+String(Math.floor(cue.startTime%60)).padStart(2,'0');
  button.append(time,document.createTextNode(' '+cue.text));button.onclick=()=>{if(ticket!==token)return;video.currentTime=cue.startTime;list.querySelectorAll('[aria-current=true]').forEach(n=>n.removeAttribute('aria-current'));button.setAttribute('aria-current','true');};item.append(button);list.append(item);});search.setCues(cues.map(cue=>cue.text));};
  const listenTrack=(element?:HTMLTrackElement)=>{element?.addEventListener('load',render,{signal:events.signal});element?.addEventListener('error',clear,{signal:events.signal});setTimeout(render,0);};
  const setCaptions=(on:boolean)=>{const t=track();if(t)t.mode=on?'showing':'hidden';};q<HTMLButtonElement>('#captions').onclick=()=>setCaptions(track()?.mode!=='showing');q<HTMLButtonElement>('#transcript-toggle').onclick=()=>{const list=q<HTMLOListElement>('#transcript');list.hidden=!list.hidden;q('#transcript-toggle').setAttribute('aria-expanded',String(!list.hidden));search.setOpen(!list.hidden);if(root?.dataset.switchActive==='true')root.dataset.switchMenu=list.hidden?'lecture':'transcript';};q<HTMLButtonElement>('#back-ten').onclick=()=>{video.currentTime=Math.max(0,video.currentTime-10);};q<HTMLSelectElement>('#playback-speed').onchange=e=>video.playbackRate=Number((e.target as HTMLSelectElement).value);
- const sync=()=>{if(playButton)playButton.textContent=video.paused?'Play':'Pause';if(!video.paused)root?.dispatchEvent(new CustomEvent('lecture-play'));};video.addEventListener('play',sync,{signal:events.signal});video.addEventListener('pause',sync,{signal:events.signal});video.addEventListener('loadedmetadata',render,{signal:events.signal});sync();listenTrack(video.querySelector('track')??undefined);
+ const sync=()=>{
+  if(playButton){
+   const verb=video.paused?t('Play','Oynat'):t('Pause','Duraklat');
+   playButton.innerHTML=`${verb} <kbd aria-hidden="true">F</kbd>`;
+  }
+  if(!video.paused)root?.dispatchEvent(new CustomEvent('lecture-play'));
+ };video.addEventListener('play',sync,{signal:events.signal});video.addEventListener('pause',sync,{signal:events.signal});video.addEventListener('loadedmetadata',render,{signal:events.signal});sync();listenTrack(video.querySelector('track')??undefined);
  // Native player controls and the accessible toolbar share the same text track.
  function updateCaptions(){
    const t=track();

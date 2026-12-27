@@ -542,6 +542,9 @@ body{
 #app.high-contrast *,#app.high-contrast *::before,#app.high-contrast *::after{
   background-image:none!important;box-shadow:none!important;text-shadow:none!important;
 }
+/* In high-contrast class mode the view-toggle buttons keep a light surface;
+   make their text dark so they remain readable. */
+#app.high-contrast #reading-view,#app.high-contrast #original-view{color:#000!important;}
 @media(forced-colors:active){
   #app *,#app *::before,#app *::after{background-image:none!important;box-shadow:none!important;text-shadow:none!important}
 }

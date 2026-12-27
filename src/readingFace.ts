@@ -1,5 +1,6 @@
 import {makeGate,threshold,horizontalThreshold,NOSE_COOLDOWN_MS,NOSE_UP_EASE,type Profile,type Hold,type Method} from './motionGate';
 import {createFaceSource, type HeadFrame} from './graph/headSource';
+import {t,onUiLangChange} from './ui/strings';
 
 type Direction = 'next' | 'back';
 
@@ -20,11 +21,11 @@ export function mountReadingFace(host: HTMLElement, navigate: (direction: Direct
     <label>Multi-page PDF <select id="motion-step"><option value="page">Turn page</option><option value="passage">Move by passage</option></select></label>
     <label>Movement <select id="motion-profile"><option value="small">Small movement</option><option value="standard" selected>Standard</option><option value="large">Large movement</option></select></label>
     <label>Hold for <select id="motion-hold"><option value="300">0.3 seconds</option><option value="500" selected>0.5 seconds</option><option value="700">0.7 seconds</option><option value="1100">1.1 seconds</option></select></label>
-    <button type="button" id="motion-start">Start</button>
-    <button type="button" id="motion-calibrate" disabled>Calibrate</button>
+    <button type="button" id="motion-start">${t('Start','Başlat')}</button>
+    <button type="button" id="motion-calibrate" disabled>${t('Calibrate','Kalibre et')}</button>
     <label><input type="checkbox"> Reverse direction</label>
     <label><input type="checkbox" id="motion-practice"> Practice without turning pages</label>
-    <p role="status">Start the camera and look straight ahead. Your nose tip and head turns control the page; video stays on this device.</p>
+    <p role="status">${t('Start the camera and look straight ahead. Your nose tip and head turns control the page; video stays on this device.','Kamerayı başlatın ve doğrudan kameraya bakın. Burun ucunuz ve baş dönüşleriniz sayfayı kontrol eder; video bu cihazda kalır.')}</p>
     <p class="motion-help"></p>`;
   const preview = host.querySelector<HTMLVideoElement>('.motion-preview')!;
   const source = createFaceSource(preview);
@@ -98,7 +99,7 @@ export function mountReadingFace(host: HTMLElement, navigate: (direction: Direct
   function stop(message = 'Camera off. Select Start to resume.') {
     if (!running) return;
     generation++; running = false; ready = false; reset(); source.stop();
-    preview.hidden = true; start.textContent = 'Start'; status.textContent = message;
+    preview.hidden = true; start.textContent = t('Start','Başlat'); status.textContent = message;
   }
   function adoptCenters() {
     const current = method();
@@ -114,7 +115,7 @@ export function mountReadingFace(host: HTMLElement, navigate: (direction: Direct
   start.onclick = async () => {
     if (running) { stop(); return; }
     const ticket = ++generation;
-    running = true; start.textContent = 'Stop'; preview.hidden = false; status.textContent = 'Starting camera.';
+    running = true; start.textContent = t('Stop','Durdur'); preview.hidden = false; status.textContent = t('Starting camera.','Kamera başlatılıyor.');
     try {
       await source.start();
       if (ticket !== generation) return;
@@ -194,5 +195,13 @@ export function mountReadingFace(host: HTMLElement, navigate: (direction: Direct
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
   window.addEventListener('pagehide', () => stop());
+  const localize=()=>{
+    start.textContent=running?t('Stop','Durdur'):t('Start','Başlat');
+    calibrate.textContent=t('Calibrate','Kalibre et');
+    if(status.textContent==='Start the camera and look straight ahead. Your nose tip and head turns control the page; video stays on this device.'){
+      status.textContent=t('Start the camera and look straight ahead. Your nose tip and head turns control the page; video stays on this device.','Kamerayı başlatın ve doğrudan kameraya bakın. Burun ucunuz ve baş dönüşleriniz sayfayı kontrol eder; video bu cihazda kalır.');
+    }
+  };
+  localize();onUiLangChange(localize);
   return { stop: () => stop(), active: () => running };
 }

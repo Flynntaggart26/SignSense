@@ -1,4 +1,5 @@
 import {mountReadAloud} from './readAloud';
+import {t,onUiLangChange} from './ui/strings';
 import './studio.css';
 import './workspaces.css';
 
@@ -7,8 +8,18 @@ export function mountStudio(app:HTMLElement){
   const q=<T extends HTMLElement=HTMLElement>(selector:string)=>app.querySelector<T>(selector)!;
   const progress=document.createElement('div');
   progress.className='material-progress';
-  progress.innerHTML='<span>Reading position</span><strong></strong><progress aria-label="Reading position"></progress>';
+  const progressLabel=document.createElement('span');
+  progressLabel.textContent=t('Reading position','Okuma konumu');
+  const meter=document.createElement('progress');
+  meter.setAttribute('aria-label',t('Reading position','Okuma konumu'));
+  const strong=document.createElement('strong');
+  progress.append(progressLabel,strong,meter);
   q('.sidebar-section').append(progress);
+  const localizeProgress=()=>{
+    progressLabel.textContent=t('Reading position','Okuma konumu');
+    meter.setAttribute('aria-label',t('Reading position','Okuma konumu'));
+  };
+  onUiLangChange(localizeProgress);
   const reader=q('#reader');
   function position(){
     const pages=reader.querySelectorAll('.pdf-page');

@@ -1,5 +1,6 @@
 import {mountReadingFace} from './readingFace';
 import type {Command} from './study';
+import {t,onUiLangChange} from './ui/strings';
 import './desk.css';
 
 const paths = {
@@ -34,13 +35,21 @@ export function mountDesk(app:HTMLElement,dispatch:(command:Command)=>void){
  q('.brand-mark').innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 14v4m6-10v16m6-21v26m6-20v14m6-9v4" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg>';
  q('.session-meta').replaceChildren(icon('shield'),'On device');
  access.prepend(icon('settings'));
- const nav=document.createElement('nav');nav.className='desk-nav';nav.setAttribute('aria-label','Study modes');
- const study=document.createElement('button');study.type='button';study.append(icon('book'),'Study desk');
+ const nav=document.createElement('nav');nav.className='desk-nav';
+ const study=document.createElement('button');study.type='button';study.append(icon('book'),t('Study desk','Çalışma masası'));
  graph.prepend(icon('graph'));
  nav.append(study,graph);q('.brand').after(nav);bar.after(q('#mode-status'));
+ const localizeDesk=()=>{nav.setAttribute('aria-label',t('Study modes','Çalışma modları'));study.textContent=t('Study desk','Çalışma masası');};localizeDesk();onUiLangChange(localizeDesk);
  welcome.innerHTML='<div class="desk-copy"><h1>Study desk</h1><p>Read, review cards or watch a lecture.</p></div><div class="desk-tools"><details id="motion"><summary>Face &amp; eye control</summary><div id="motion-body"></div></details></div>';
- q('#motion summary').prepend(icon('eye'));
- hand.querySelector('summary')!.replaceChildren(icon('hand'),'Hand controls');
+ const motionSummary=q<HTMLElement>('#motion summary');
+ const localizeWelcome=()=>{
+  welcome.querySelector('h1')!.textContent=t('Study desk','Çalışma masası');
+  motionSummary.innerHTML='';
+  motionSummary.prepend(icon('eye'));
+  motionSummary.append(' '+t('Face & eye control','Yüz ve göz kontrolü'));
+ };localizeWelcome();onUiLangChange(localizeWelcome);
+ const handSummary=hand.querySelector('summary')!;
+ const localizeHand=()=>{handSummary.replaceChildren(icon('hand'),' '+t('Hand controls','El kontrolleri'));};localizeHand();onUiLangChange(localizeHand);
  q('.desk-tools').append(hand,q('.switch-panel'));
  q('#switch-start').prepend(icon('toggle'));
  const motion=q<HTMLDetailsElement>('#motion');
@@ -81,6 +90,16 @@ export function mountDesk(app:HTMLElement,dispatch:(command:Command)=>void){
  captions.classList.add('upload');
  captions.prepend(icon('cc'));
  files.append(movie,captions);
+ const captionsLabel=captions;
+ const localizeCaptions=()=>{
+   for(const child of Array.from(captionsLabel.childNodes)){
+     if(child.nodeType===Node.TEXT_NODE){
+       const txt=(child.textContent||'').trim();
+       if(txt==='Caption file'){child.textContent=t('Caption file','Altyazı dosyası')+' ';break;}
+     }
+   }
+ };
+ localizeCaptions();onUiLangChange(localizeCaptions);
  q('.sidebar-section').after(files);
  q('#captions').prepend(icon('cc'));
  q('#transcript-toggle').prepend(icon('lines'));
@@ -115,10 +134,15 @@ export function mountDesk(app:HTMLElement,dispatch:(command:Command)=>void){
  graphRight.append(q('.graph-head'));
  const session=document.createElement('section');
  session.className='graph-session';
- session.innerHTML='<h3>Session</h3><p>Processing <strong>On device</strong></p><p>Position <strong id="position-source">Manual</strong></p>';
+ session.innerHTML='<h3>'+t('Session','Oturum')+'</h3><p>Processing <strong>'+t('On device','Bu cihazda')+'</strong></p><p>Position <strong id="position-source">'+t('Manual','Elle')+'</strong></p>';
  const headStop=graphRight.querySelector<HTMLButtonElement>('#graph-head-disable')!;
  new MutationObserver(()=>{q('#position-source').textContent=headStop.disabled?'Manual':'Head control'}).observe(headStop,{attributes:true,attributeFilter:['disabled']});
  graphRight.append(session);
+ const localizeSession=()=>{
+   session.querySelector('h3')!.textContent=t('Session','Oturum');
+   session.querySelector('#position-source')!.textContent=headStop.disabled?t('Manual','Elle'):t('Head control','Baş kontrolü');
+ };
+ localizeSession();onUiLangChange(localizeSession);
  q('#graph-panel').append(graphRight);
  q('#motion-body').insertAdjacentHTML('afterbegin','<div class="motion-heading"><strong>Nose, face &amp; eye navigation</strong><span>Video stays on this device</span></div>');
  q('.camera-icon').replaceChildren(icon('hand'));

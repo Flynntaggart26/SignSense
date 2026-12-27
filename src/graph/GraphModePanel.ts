@@ -491,7 +491,7 @@ export function mountGraph(host: HTMLElement): {
         text('#graph-listen', 'Speak equation', 'Denklemi oku'); label('graph-spoken-text', 'Typed equation', 'Yazılan denklem');
         text('#graph-apply-spoken', 'Plot typed equation', 'Yazılan denklemi çiz');
         label('graph-voice', 'Read aloud voice', 'Okuma sesi'); text('#graph-voice-preview', 'Preview voice', 'Sesi önizle');
-        label('graph-desmos-json', 'Desmos LaTeX or JSON', 'Desmos LaTeX ya da JSON'); text('#graph-desmos-import', 'Import expressions', 'İfadeleri içe aktar');
+        label('graph-desmos-json', 'Desmos LaTeX or JSON', 'Desmos LaTeX ya da JSON'); text('#graph-desmos-import', 'Import expressions', 'İfadeleri içe aktar'); const dj=host.querySelector<HTMLTextAreaElement>('#graph-desmos-json');if(dj)dj.placeholder=t('Paste getExpressions() JSON','getExpressions() JSON yapıştır');
         label('graph-desmos-key', 'Desmos API key, optional', 'Desmos API anahtarı, isteğe bağlı'); text('#graph-desmos-connect', 'Connect official calculator', 'Resmi hesaplayıcıya bağlan');
         text('.graph-voice .voice-fields > p:last-of-type', 'Connecting loads Desmos online. Only equations entered in the calculator go to Desmos. Pasting data works offline.', 'Bağlanmak Desmos\'u çevrimiçi yükler. Hesaplayıcıya girilen denklemler Desmos\'a gider. Veri yapıştırmak çevrimdışı çalışır.');
         attr('#graph-canvas', 'aria-label', 'Graph canvas. Values and critical points are available below.', 'Grafik tuvali. Değerler ve kritik noktalar aşağıda.');
