@@ -38,6 +38,9 @@ npm run build
 npx playwright test
 ```
 
+- `tests/*.test.ts` — unit tests (vitest).
+- `tests/*.spec.ts` — Playwright browser tests, including `ui-polish.spec.ts` (toast, empty states, motion/contrast, keyboard flow), `a11y-deep.spec.ts` (deep accessibility: lecture/TR labels, high-contrast text, skip link, graph empty state), and `visual-snapshot.spec.ts` (PDF/Cards/Lecture/Graph/TR/high-contrast/mobile screen snapshots to catch style regressions).
+
 The manual GitHub Pages workflow checks tests/build/browser privacy and uploads only `dist/`. It does not deploy or publish the site. A real-data model, reference-laptop performance, and cross-user accuracy require collected trials and measurement before live commands can be enabled.
 
 ## Offline (PWA)
