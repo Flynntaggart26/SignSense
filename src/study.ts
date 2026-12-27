@@ -9,6 +9,7 @@ import {getA11y} from './a11y/index';
 import {createSnapshot,parseSnapshot,downloadSnapshot,snapshotFilename,currentGraphSnapshot,applyGraphSnapshot,SNAPSHOT_MAX_BYTES,type SnapshotTab} from './snapshot';
 import {getUiLang,setUiLang,t,onUiLangChange} from './ui/strings';
 import {toast} from './ui/toast';
+import {mountOcrButton} from './ocr';
 import {foldSearchText,highlightTerms} from './search';
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -212,7 +213,32 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
        const limitation=document.createElement('p');
        limitation.className='scan-limitations';
        limitation.textContent=t('Text extraction is unavailable. This page cannot be reflowed or highlighted.','Metin çıkarımı kullanılamıyor. Bu sayfa yeniden akıtılamaz veya işaretlenemez.');
-       target.append(limitation);
+              target.append(limitation);
+       const ocrButton=mountOcrButton(canvas,n,getUiLang()==='tr'?'tur':'eng',(text)=>
+       {
+         label.remove();limitation.remove();ocrButton.remove();
+         canvas.dataset.scan='false';
+         canvas.removeAttribute('aria-label');
+         const layer = document.createElement('div');
+         layer.className = 'text-lines';
+         const lines = text.split(/\n+/).filter(line=>line.trim().length>0);
+         let ordinal=0;
+         for (const line of lines) {
+           const p = document.createElement('p');
+           p.textContent = line;
+           p.tabIndex = -1;
+           p.dataset.page = String(n);
+           p.dataset.passage = generation+':'+n+':'+(++ordinal);
+           p.dataset.line = String(ordinal-1);
+           p.onfocus = p.onclick = () => reader.go(p.dataset.passage!);
+           layer.append(p);
+         }
+         target.append(layer);
+         marks.clear();deck.clearMine();renderMarks();
+         reader.go(layer.firstElementChild!.getAttribute('data-passage')!);
+         toast(t('Page {n} is now readable and highlightable.', '{n}. sayfa artık okunabilir ve işaretlenebilir.').replace('{n}',String(n)),{tone:'success'});
+       });
+       target.append(ocrButton);
        canvas.dataset.passage = `${generation}:${n}:1`;
        canvas.dataset.scan = 'true';
        canvas.tabIndex = -1;
