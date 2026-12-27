@@ -1,4 +1,5 @@
 import type {Command} from './study';
+import {t,onUiLangChange} from './ui/strings';
 export function shortcut(e:KeyboardEvent,enabled:boolean):Command|'demo'|null {
  if(!shortcutEligible(e,enabled))return null;
  return ({ArrowUp:'back',ArrowDown:'next',f:'flip',h:'mark',F2:'demo'} as Record<string,Command|'demo'>)[e.key]??null;
@@ -11,7 +12,12 @@ export function mountAccess(root:HTMLElement):{shortcuts:()=>boolean} {
  const skip=document.createElement('a');skip.href='#study-workspace';skip.className='skip-link';skip.textContent='Skip to study workspace';root.prepend(skip);
  const workspace=root.querySelector<HTMLElement>('.workspace')!;workspace.id='study-workspace';workspace.tabIndex=-1;
  const open=document.createElement('button');open.type='button';open.textContent='Access';root.querySelector('.topbar')!.append(open);
- const dialog=document.createElement('dialog');dialog.setAttribute('aria-label','Access');dialog.innerHTML='<h2>Access</h2><label><input id="study-shortcuts" type="checkbox" checked> Study shortcuts</label><label><input id="study-contrast" type="checkbox"> High contrast</label><label>Display style <select id="display-style"><option value="standard">Standard</option><option value="calm">Calm</option></select></label><button type="button" id="access-reset">Restore defaults</button><form method="dialog"><button>Close</button></form>';
+ const dialog=document.createElement('dialog');dialog.setAttribute('aria-label','Access');dialog.innerHTML='<h2>Access</h2><label><input id="study-shortcuts" type="checkbox" checked> Study shortcuts</label><label><input id="study-contrast" type="checkbox"> High contrast</label><label>Display style <select id="display-style"><option value="standard">Standard</option><option value="calm">Calm</option></select></label><details class="access-shortcuts"><summary id="access-shortcuts-title"></summary><p id="access-shortcuts-list"></p></details><button type="button" id="access-reset">Restore defaults</button><form method="dialog"><button>Close</button></form>';
+ const applyShortcutHelp=()=>{
+  dialog.querySelector('#access-shortcuts-title')!.textContent=t('Keyboard shortcuts','Klavye kısayolları');
+  dialog.querySelector('#access-shortcuts-list')!.textContent=t('↑ / ↓ Navigate · F Flip or play/pause · H Highlight · F2 Demo · M Graph mode','↑ / ↓ Gezin · F Çevir veya oynat/duraklat · H İşaretle · F2 Demo · M Grafik modu');
+ };
+ applyShortcutHelp();onUiLangChange(applyShortcutHelp);
  root.append(dialog);
  const shortcuts=dialog.querySelector<HTMLInputElement>('#study-shortcuts')!,contrast=dialog.querySelector<HTMLInputElement>('#study-contrast')!;
  const syncShortcuts=()=>{root.dataset.studyShortcuts=String(shortcuts.checked)};syncShortcuts();shortcuts.onchange=syncShortcuts;

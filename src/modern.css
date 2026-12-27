@@ -652,6 +652,16 @@ body{
 #app #cards[data-empty=true] #card-hint{color:#9aa9bf}
 #app #cards #card-find-count[data-empty=true],#app #find-handout-count[data-empty=true],#app #saved-filter-count[data-empty=true]{color:#ffd27d}
 
+/* Saved passages empty state and shortcut help in the Access dialog. */
+#app #saved-empty{margin:8px 0 4px;padding:10px 12px;border:1px dashed var(--line-strong);border-radius:10px;background:rgba(255,255,255,.02);color:#aebdd0;font-size:13px;line-height:1.5}
+#app dialog .access-shortcuts{margin:10px 0;padding-top:8px;border-top:1px solid var(--line)}
+#app dialog .access-shortcuts summary{display:flex;align-items:center;min-height:44px;padding:0 6px;border-radius:8px;background:transparent;border:1px solid transparent;color:#cfdae9;font-weight:600;font-size:13px;cursor:pointer}
+#app dialog .access-shortcuts summary:hover{background:rgba(255,255,255,.05);border-color:transparent;color:#fff}
+#app dialog .access-shortcuts p{margin:4px 6px 8px;font-size:13px;line-height:1.5;color:#aebdd0}
+@media(forced-colors:active){
+  #app #saved-empty{border:1px dashed CanvasText}
+}
+
 /* Focus and scroll polish. */
 #app :is(.tab,.desk-nav button):focus-visible{outline-offset:1px;box-shadow:0 0 0 5px rgba(7,10,17,.92),0 0 0 7px rgba(255,211,106,.32)}
 #app .passage-links button:active:not(:disabled),#app .tab:active:not(:disabled){transform:scale(.985)}

@@ -105,12 +105,15 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
    host.setAttribute('aria-busy', String(loading));
    clearReaderLoading();
    if (!loading) return;
+   // Keep an already-visible, previously rendered document in place while a
+   // replacement loads. The static fallback markup does not count as rendered.
+   const keepExisting = host.querySelector('.pdf-page,.text-lines [data-passage]');
+   if (!keepExisting) host.replaceChildren();
    const bar = document.createElement('div');
    bar.className = 'pdf-loading-bar';
    bar.setAttribute('aria-hidden', 'true');
    host.prepend(bar);
-   // Keep an already-visible document in place while a replacement renders.
-   if (host.querySelector('.pdf-page,.text-lines')) return;
+   if (keepExisting) return;
    const skeleton = document.createElement('div');
    skeleton.className = 'pdf-skeleton';
    skeleton.setAttribute('aria-hidden', 'true');
@@ -302,7 +305,7 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
  },options.signal?{signal:options.signal}:undefined);
 
  const tools=document.createElement('div');tools.className='passage-tools';
- tools.innerHTML='<button id="saved-passages" data-action="saved-passages" data-i18n="savedPassages">Saved passages</button><button id="paste-text" data-action="paste-text" data-i18n="pasteText">Paste text</button><button id="undo-highlight" data-action="undo-highlight" data-i18n="undoHighlight">Undo highlight change</button><p data-i18n="passagesNote">Passages are saved for this session only. PDF extraction may omit text or change reading order; scanned pages cannot be highlighted.</p><p id="replacement-status" role="status"></p><section id="saved-panel" hidden><h2 id="saved-heading" tabindex="-1" data-i18n="savedPassages">Saved passages</h2><label><span data-i18n="findSaved">Find in saved passages</span><input id="saved-filter" type="search" maxlength="120" autocomplete="off"></label><p id="saved-filter-count" role="status" aria-live="polite"></p><ul id="saved-list"></ul><button id="close-saved" data-action="close-saved" data-i18n="closeSaved">Close saved passages</button></section><dialog id="paste-dialog" aria-label="Paste text" data-i18n-aria="pasteText"><label><span data-i18n="passageText">Passage text</span><textarea id="passage-text"></textarea></label><button id="use-text" data-action="use-text" data-i18n="useText">Use text</button><button id="cancel-paste" data-i18n="cancel">Cancel</button></dialog><dialog id="replace-dialog" aria-label="Replace document" data-i18n-aria="replaceDocument"><p data-i18n="replaceConfirm">Replace this document? Saved passages will be cleared after a successful replacement.</p><button id="confirm-replace" data-i18n="replaceDocument">Replace document</button><button id="cancel-replace" data-i18n="cancel">Cancel</button></dialog>';
+ tools.innerHTML='<button id="saved-passages" data-action="saved-passages" data-i18n="savedPassages">Saved passages</button><button id="paste-text" data-action="paste-text" data-i18n="pasteText">Paste text</button><button id="undo-highlight" data-action="undo-highlight" data-i18n="undoHighlight">Undo highlight change</button><p data-i18n="passagesNote">Passages are saved for this session only. PDF extraction may omit text or change reading order; scanned pages cannot be highlighted.</p><p id="replacement-status" role="status"></p><section id="saved-panel" hidden><h2 id="saved-heading" tabindex="-1" data-i18n="savedPassages">Saved passages</h2><label><span data-i18n="findSaved">Find in saved passages</span><input id="saved-filter" type="search" maxlength="120" autocomplete="off"></label><p id="saved-filter-count" role="status" aria-live="polite"></p><ul id="saved-list"></ul><p id="saved-empty" class="saved-empty" data-i18n="savedEmpty" hidden>No saved passages yet. Select a passage and choose Highlight passage.</p><button id="close-saved" data-action="close-saved" data-i18n="closeSaved">Close saved passages</button></section><dialog id="paste-dialog" aria-label="Paste text" data-i18n-aria="pasteText"><label><span data-i18n="passageText">Passage text</span><textarea id="passage-text"></textarea></label><button id="use-text" data-action="use-text" data-i18n="useText">Use text</button><button id="cancel-paste" data-i18n="cancel">Cancel</button></dialog><dialog id="replace-dialog" aria-label="Replace document" data-i18n-aria="replaceDocument"><p data-i18n="replaceConfirm">Replace this document? Saved passages will be cleared after a successful replacement.</p><button id="confirm-replace" data-i18n="replaceDocument">Replace document</button><button id="cancel-replace" data-i18n="cancel">Cancel</button></dialog>';
  tools.insertAdjacentHTML('beforeend','<dialog id="card-editor" aria-label="Make card" data-i18n-aria="makeCard"><label><span data-i18n="question">Question</span><input id="card-question"></label><label><span data-i18n="answer">Answer</span><textarea id="card-answer"></textarea></label><p id="card-source"></p><p id="card-error" role="alert"></p><button id="save-card" data-i18n="saveCard">Save card</button><button id="cancel-card" data-i18n="cancel">Cancel</button></dialog>');
  host.before(tools);
  const sessionTools=document.createElement('div');sessionTools.className='sidebar-section session-tools';
@@ -344,6 +347,7 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
   savedPassages:['Saved passages','İşaretli pasajlar'],
   pasteText:['Paste text','Metin yapıştır'],
   undoHighlight:['Undo highlight change','İşaretleme değişikliğini geri al'],
+  savedEmpty:['No saved passages yet. Select a passage and choose Highlight passage.','Henüz işaretli pasaj yok. Bir pasaj seçip Pasajı işaretle seçeneğini seçin.'],
   passagesNote:['Passages are saved for this session only. PDF extraction may omit text or change reading order; scanned pages cannot be highlighted.','Pasajlar yalnız bu oturum için saklanır. PDF metin çıkarımı metni atlayabilir veya okuma sırasını değiştirebilir; taranmış sayfalar işaretlenemez.'],
   findSaved:['Find in saved passages','İşaretli pasajlarda bul'],
   closeSaved:['Close saved passages','İşaretli pasajları kapat'],
@@ -421,6 +425,7 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
    }
    filterCount.dataset.empty=String(!!needle&&!shown);
    filterCount.textContent=!needle?'':shown?t(`${shown} of ${saved.length} saved passages`,`${saved.length} işaretli pasajdan ${shown} tanesi`):t('No matching saved passages','Eşleşen işaretli pasaj yok');
+   q('#saved-empty').hidden=saved.length>0;
  }
  savedFilter.addEventListener('input',renderMarks);
  host.addEventListener('passagechange',()=>q('#mark').setAttribute('aria-pressed',String(marks.list().some(p=>p.id===reader.current()?.id))));
