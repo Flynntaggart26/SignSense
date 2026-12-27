@@ -8,6 +8,8 @@ type ToastOptions = {
   tone?: ToastTone;
   /** Lifetime in milliseconds. Hovering or focusing a toast pauses it. */
   duration?: number;
+  /** Set to false when an inline alert already announces the same event. */
+  announce?: boolean;
 };
 
 type ToastEntry = {
@@ -99,8 +101,10 @@ export function toast(message: string, options: ToastOptions = {}): void {
 
   const body = document.createElement('p');
   body.className = 'toast-message';
-  body.setAttribute('role', 'status');
-  body.setAttribute('aria-live', 'polite');
+  if (options.announce !== false) {
+    body.setAttribute('role', 'status');
+    body.setAttribute('aria-live', 'polite');
+  }
   body.textContent = text;
 
   const dismiss = document.createElement('button');

@@ -108,7 +108,7 @@ export function mountDesk(app:HTMLElement,dispatch:(command:Command)=>void){
  graphMain.className='plot-area';graphOptions.className='plot-options';
  q('#graph-panel').append(graphMain,graphOptions);
  graphMain.append(q('#graph-loading'),q('#graph-expression'),q('#graph-value'),q('#graph-summary'),q('#overview'),q('#graph-canvas'),
-   q('.graph-slider-label'),q('.graph-nav'),q('#graph-points'),q('#graph-spoken-summary'));
+   q('.graph-slider-label'),q('.graph-nav'),q('#graph-points'),q('#graph-points-empty'),q('#graph-spoken-summary'));
  graphOptions.append(q('#graph-curve').parentElement!,q('.graph-audio'),q('.graph-head'));
  const graphRight=document.createElement('div');
  graphRight.className='plot-right';

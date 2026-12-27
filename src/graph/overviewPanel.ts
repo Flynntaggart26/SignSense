@@ -65,8 +65,10 @@ export function mountOverview(host:HTMLElement,stop:()=>void,jump:(x:number)=>vo
     const {runs,total,points}=describePlot(plot,curve);
     toggle.disabled=false;
     readButton.disabled=!readAloud;
-    body.querySelector('#overview-count')!.textContent=curve+'(x) · '+(total?
+    const countEl=body.querySelector<HTMLElement>('#overview-count')!;
+    countEl.textContent=curve+'(x) · '+(total?
       t('Showing '+runs.length+' of '+total+' intervals',' '+runs.length+' / '+total+' aralık gösteriliyor'):t('No continuous samples in view','Görünümde sürekli örnek yok'));
+    countEl.dataset.empty=String(total===0);
     const names=directions(),pointLabels=labels();
     body.querySelector('ol')!.replaceChildren(...runs.map(run=>{
       const item=document.createElement('li');

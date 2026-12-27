@@ -560,9 +560,16 @@ body{
 }
 
 /* Offline update prompt shown only when a new service worker is waiting. */
-#app .offline-update{display:inline-flex;align-items:center;min-height:34px;padding:0 12px;border:1px solid #335950;border-radius:999px;background:#1d3632;color:var(--mint,#7ee8c0);font:600 12px/1.2 inherit;cursor:pointer}
+#app .offline-update{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 14px;
+  border:1px solid #335950;border-radius:999px;background:#1d3632;color:var(--mint,#7ee8c0);
+  font:600 12px/1.2 inherit;cursor:pointer;
+  transition:background-color .2s var(--ease),border-color .2s var(--ease),color .2s var(--ease);
+}
 #app .offline-update[hidden]{display:none}
-#app .offline-update:hover{background:#254641}
+#app .offline-update:hover{background:#254641;border-color:#3f7366;color:#a8f7e4}
+#app .offline-update:active{transform:translateY(1px)}
+#app .offline-update:focus-visible{outline:2px solid #ffd36a;outline-offset:2px;box-shadow:0 0 0 4px rgba(7,10,17,.9)}
 
 
 /* Session snapshot, handout/card search and shared highlight marks. */
@@ -597,7 +604,7 @@ body{
   width:min(360px,calc(100vw - 24px));pointer-events:none;
 }
 #app .toast{
-  display:flex;align-items:flex-start;gap:10px;width:100%;padding:10px 10px 10px 14px;border-radius:14px;
+  display:flex;align-items:center;gap:10px;width:100%;padding:8px 8px 8px 14px;border-radius:14px;
   border:1px solid var(--line-strong);background:#111a2b;color:#eef3fb;
   box-shadow:0 16px 40px rgba(0,0,0,.5);pointer-events:auto;animation:toast-in .26s var(--ease);
 }
@@ -608,10 +615,11 @@ body{
 #app .toast[data-tone=success] .toast-message{color:#d8fff6}
 #app .toast[data-tone=error] .toast-message{color:#ffd7df}
 #app .toast-dismiss{
-  flex:none;display:grid;place-items:center;min-width:32px;min-height:32px;padding:0;border-radius:9px;
+  flex:none;display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;border-radius:11px;
   background:transparent;border:1px solid transparent;color:#b8c6db;font-size:18px;line-height:1;
 }
 #app .toast-dismiss:hover:not(:disabled){background:rgba(255,255,255,.08);border-color:var(--quiet-line);color:#fff;transform:none}
+#app .toast-dismiss:focus-visible{outline:2px solid #ffd36a;outline-offset:2px;box-shadow:none}
 @keyframes toast-in{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
 @keyframes toast-out{to{opacity:0;transform:translateY(6px) scale(.98)}}
 
@@ -632,6 +640,26 @@ body{
 }
 @keyframes loading-sweep{from{background-position:200% 0}to{background-position:-200% 0}}
 @keyframes skeleton-shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+
+/* Graph panel: loading chip, empty critical-point message and quiet empty summaries. */
+#app #graph-panel .plot-area[aria-busy=true]{cursor:progress}
+#app #graph-panel #graph-loading{
+  display:inline-flex;align-items:center;gap:8px;align-self:flex-start;margin:0 0 8px;padding:5px 12px;
+  border:1px solid var(--accent-line);border-radius:999px;background:var(--accent-soft);color:#bdf8ea;
+  font-size:12px;font-weight:600;line-height:1.4;
+}
+#app #graph-panel #graph-loading:empty{display:none}
+#app #graph-panel #graph-loading::before{
+  content:'';width:12px;height:12px;flex:none;border-radius:50%;
+  border:2px solid rgba(91,232,200,.3);border-top-color:#5be8c8;animation:loading-spin .8s linear infinite;
+}
+@keyframes loading-spin{to{transform:rotate(360deg)}}
+#app #graph-panel #graph-summary[data-empty=true],
+#app #graph-panel #overview-count[data-empty=true]{color:#aebdd0}
+#app #graph-panel #graph-points-empty{
+  margin:2px 0 8px;padding:8px 12px;border:1px dashed var(--line-strong);border-radius:10px;
+  background:rgba(255,255,255,.02);color:#aebdd0;font-size:13px;line-height:1.5;
+}
 
 /* Card deck: gentle turn motion on navigation and a real empty state. */
 #app #cards .flashcard{transform-origin:50% 50%}
@@ -674,15 +702,21 @@ body{
 }
 
 @media(prefers-reduced-motion:reduce){
-  #app .toast,#app .toast.is-leaving,#app #reader .pdf-loading-bar,#app #reader .pdf-skeleton-page,#app #cards .flashcard.is-flipping{animation:none!important}
+  #app .toast,#app .toast.is-leaving,#app #reader .pdf-loading-bar,#app #reader .pdf-skeleton-page,#app #cards .flashcard.is-flipping,#app #graph-panel #graph-loading::before{animation:none!important}
   #app .toast{opacity:1;transform:none}
+  #app .offline-update{transition:none}
 }
 @media(forced-colors:active){
   #app .toast{border:1px solid CanvasText;background:Canvas;color:CanvasText}
   #app .toast-message,#app .toast[data-tone=success] .toast-message,#app .toast[data-tone=error] .toast-message{color:CanvasText}
   #app .toast-dismiss{color:ButtonText;border-color:ButtonText}
+  #app .offline-update{border:1px solid ButtonText;background:ButtonFace;color:ButtonText}
+  #app .offline-update:hover{background:Highlight;color:HighlightText;border-color:Highlight}
   #app #reader .pdf-loading-bar{background:Highlight;border:1px solid Highlight}
   #app #reader .pdf-skeleton-page{border:1px dashed CanvasText;background:transparent}
   #app #cards[data-empty=true] .flashcard{border:2px dashed CanvasText;background:Canvas}
+  #app #graph-panel #graph-loading{border:1px solid Highlight;background:Canvas;color:CanvasText}
+  #app #graph-panel #graph-loading::before{border-color:CanvasText;border-top-color:Highlight;animation:none}
+  #app #graph-panel #graph-points-empty{border:1px dashed CanvasText;background:Canvas;color:CanvasText}
 }
 

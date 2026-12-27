@@ -16,6 +16,7 @@ import {mountGraphVoice} from './graphVoice';
 import {getA11y} from '../a11y/index';
 import {t,getUiLang,onUiLangChange} from '../ui/strings';
 import {registerGraphBridge,type GraphSnapshot} from '../snapshot';
+import {toast} from '../ui/toast';
 const priority = (kind: Point['kind']) => kind === 'intersection' ? 3 : kind === 'root' ? 2 : 1;
 export type Input = 'key' | 'pointer' | 'head' | 'play' | 'point';
 const examples = [{ name: 'Parabola', tr: 'Parabol', f: 'x^2 - 4', b: { xMin: -4, xMax: 4, yMin: -6, yMax: 12 } }, { name: 'Sine', tr: 'Sinüs', f: 'sin(x)', b: { xMin: -Math.PI, xMax: Math.PI, yMin: -1, yMax: 1 } }, { name: 'Cubic', tr: 'Kübik', f: 'x^3 - 3*x', b: { xMin: -2, xMax: 2, yMin: -3, yMax: 3 } }, { name: 'Two curves', tr: 'İki eğri', f: 'x^2', g: '2*x+3', b: { xMin: -2, xMax: 4, yMin: -2, yMax: 16 } }];
@@ -73,6 +74,7 @@ export function mountGraph(host: HTMLElement): {
       <label class="graph-slider-label">X position <input id="graph-x" type="range" step="any"></label>
       <div class="graph-nav"><button id="graph-prev" data-action="graph-prev">Previous point</button><button id="graph-next" data-action="graph-next">Next point</button></div>
       <ol id="graph-points"></ol>
+      <p id="graph-points-empty" class="graph-empty" hidden>No critical points to jump to.</p>
       <p id="graph-live" class="graph-sr" aria-live="polite"></p>`;
     const audio = document.createElement('fieldset');
     audio.className = 'graph-audio';
@@ -179,7 +181,7 @@ export function mountGraph(host: HTMLElement): {
     } };
     const update = (x: number, source: Input) => { if (!plot)
         return; const b = plot.bounds, c = curve.value as Curve, y = sample(plot, c, x); slider.value = String(x); const other = c === 'f' ? 'g' : 'f', hasG=plottedG, otherY = hasG ? sample(plot, other, x) : null; const undefinedText = t('Undefined or outside view', 'Tanımsız veya görünüm dışında');
-        q('#graph-value').textContent = `x = ${x.toFixed(3)} · f(x) = ${c === 'f' ? (y === null ? undefinedText : y.toFixed(3)) : (otherY === null ? undefinedText : otherY.toFixed(3))}${hasG ? ` · g(x) = ${c === 'g' ? (y === null ? undefinedText : y.toFixed(3)) : (otherY === null ? undefinedText : otherY.toFixed(3))}` : ''}`; const pts = plot.points.filter(p => p.curve === c || p.curve === 'both'); const near = pts.slice().sort((a, z) => Math.abs(a.x - x) - Math.abs(z.x - x))[0]; const epsilon = (b.xMax - b.xMin) * 1e-6, delta = near ? near.x - x : 0, kind = near?.kind === 'min' ? t('minimum', 'en düşük nokta') : near?.kind === 'max' ? t('maximum', 'en yüksek nokta') : near?.kind === 'intersection' ? t('intersection', 'kesişim') : near?.kind === 'root' ? t('root', 'kök') : t('critical point', 'kritik nokta'); const coordinate = near ? `(${near.x.toFixed(3)}, ${near.y.toFixed(3)})` : ''; const summary = near ? (Math.abs(delta) <= epsilon ? t(`At ${kind} ${coordinate} · current position`, `${kind} ${coordinate} noktasında · şu anki konum`) : t(`Nearest ${kind} at ${coordinate} · ${delta > 0 ? 'ahead' : 'behind'} by ${Math.abs(delta).toFixed(3)}`, `En yakın ${kind} ${coordinate} noktasında · ${Math.abs(delta).toFixed(3)} ${delta > 0 ? 'ileride' : 'geride'}`)) : t('No detected critical points in this view.', 'Bu görünümde kritik nokta bulunamadı.'); q('#graph-summary').textContent = [summary, ...plot.notes].filter(Boolean).join(' '); q<HTMLOListElement>('#graph-points').replaceChildren(...pts.map(p => { const li = document.createElement('li'); li.textContent = `${p.kind}: (${p.x.toFixed(4)}, ${p.y.toFixed(4)})`; return li; })); draw(canvas, plot, x, c); if (loaded && previousX !== undefined) {
+        q('#graph-value').textContent = `x = ${x.toFixed(3)} · f(x) = ${c === 'f' ? (y === null ? undefinedText : y.toFixed(3)) : (otherY === null ? undefinedText : otherY.toFixed(3))}${hasG ? ` · g(x) = ${c === 'g' ? (y === null ? undefinedText : y.toFixed(3)) : (otherY === null ? undefinedText : otherY.toFixed(3))}` : ''}`; const pts = plot.points.filter(p => p.curve === c || p.curve === 'both'); const near = pts.slice().sort((a, z) => Math.abs(a.x - x) - Math.abs(z.x - x))[0]; const epsilon = (b.xMax - b.xMin) * 1e-6, delta = near ? near.x - x : 0, kind = near?.kind === 'min' ? t('minimum', 'en düşük nokta') : near?.kind === 'max' ? t('maximum', 'en yüksek nokta') : near?.kind === 'intersection' ? t('intersection', 'kesişim') : near?.kind === 'root' ? t('root', 'kök') : t('critical point', 'kritik nokta'); const coordinate = near ? `(${near.x.toFixed(3)}, ${near.y.toFixed(3)})` : ''; const summary = near ? (Math.abs(delta) <= epsilon ? t(`At ${kind} ${coordinate} · current position`, `${kind} ${coordinate} noktasında · şu anki konum`) : t(`Nearest ${kind} at ${coordinate} · ${delta > 0 ? 'ahead' : 'behind'} by ${Math.abs(delta).toFixed(3)}`, `En yakın ${kind} ${coordinate} noktasında · ${Math.abs(delta).toFixed(3)} ${delta > 0 ? 'ileride' : 'geride'}`)) : t('No detected critical points in this view.', 'Bu görünümde kritik nokta bulunamadı.'); const summaryEl = q('#graph-summary'); summaryEl.textContent = [summary, ...plot.notes].filter(Boolean).join(' '); summaryEl.dataset.empty = String(!near); q<HTMLOListElement>('#graph-points').replaceChildren(...pts.map(p => { const li = document.createElement('li'); li.textContent = `${p.kind}: (${p.x.toFixed(4)}, ${p.y.toFixed(4)})`; return li; })); q('#graph-points-empty').hidden = pts.length > 0; draw(canvas, plot, x, c); if (loaded && previousX !== undefined) {
         for (const p of gate(pts, x, b.xMax - b.xMin, source === 'play'))
             queueCue(p);
     } previousX = x; if (source !== 'play')
@@ -284,11 +286,16 @@ export function mountGraph(host: HTMLElement): {
         stopTransient();
         voice.say(render(voice.language()));
     });
-    const load = async () => { ++csvRead; loaded = false; cancelEdit();voice.cancel();q("#graph-spoken-summary").textContent=""; const b: Bounds = { xMin: +q<HTMLInputElement>('#graph-xmin').value, xMax: +q<HTMLInputElement>('#graph-xmax').value, yMin: +q<HTMLInputElement>('#graph-ymin').value, yMax: +q<HTMLInputElement>('#graph-ymax').value }; const error = q('#graph-error'); playback.stop(); clearCueQueue(); engine.stop(); q<HTMLButtonElement>('#graph-play').disabled = true; q<HTMLButtonElement>('#graph-stop').disabled = true; try {
+    const setGraphLoading = (message?: string) => {
+        q('#graph-loading').textContent = message ?? '';
+        const area = host.querySelector('.plot-area');
+        if (area) area.setAttribute('aria-busy', String(!!message));
+    };
+    const load = async (): Promise<boolean> => { ++csvRead; loaded = false; cancelEdit();voice.cancel();q("#graph-spoken-summary").textContent=""; const b: Bounds = { xMin: +q<HTMLInputElement>('#graph-xmin').value, xMax: +q<HTMLInputElement>('#graph-xmax').value, yMin: +q<HTMLInputElement>('#graph-ymin').value, yMax: +q<HTMLInputElement>('#graph-ymax').value }; const error = q('#graph-error'); playback.stop(); clearCueQueue(); engine.stop(); q<HTMLButtonElement>('#graph-play').disabled = true; q<HTMLButtonElement>('#graph-stop').disabled = true; error.hidden = true; try {
         const source: Source = csvRows ? { rows: csvRows } : { f: equationBody(f.value), ...(g.value.trim() ? { g: equationBody(g.value) } : {}) };
-        q('#graph-loading').textContent = t('Updating graph…', 'Grafik güncelleniyor…');
+        setGraphLoading(t('Updating graph…', 'Grafik güncelleniyor…'));
         const next = await analyzer.run(source, b);
-        q('#graph-loading').textContent = '';
+        setGraphLoading();
         plot = next; gate=cueGate();previousX=undefined;
         const voiceStatus=q('#graph-voice-status').textContent??'';
         if(voiceStatus.startsWith('Checking')||voiceStatus.includes('kontrol ediliyor'))q('#graph-voice-status').textContent=t('Graph updated.', 'Grafik güncellendi.');
@@ -306,14 +313,20 @@ export function mountGraph(host: HTMLElement): {
         const a11y=getA11y();if(a11y&&'f' in source){const eqEl=q('#graph-expression');const spoken=t(`f x equals ${source.f.trim()}${source.g ? ` , g x equals ${source.g.trim()}` : ''}`,`f x eşittir ${source.f.trim()}${source.g ? ` , g x eşittir ${source.g.trim()}` : ''}`);a11y.equations.register('graph-equation',source.f,spoken,eqEl);}
         q('#graph-summary').textContent = next.notes.join(' ');
         update(+slider.value, 'point');
+        return true;
     }
     catch (e) {
         engine.stop();
         if ((e as Error).name !== 'AbortError') {
-            q('#graph-loading').textContent = '';
+            setGraphLoading();
             error.textContent = t(`Unable to plot: ${(e as Error).message}`, `Çizilemedi: ${(e as Error).message}`);
             error.hidden = false;
+            // The inline alert announces the detail; the toast makes the failure
+            // visible near the plot without repeating the live announcement.
+            toast(t('Graph could not be updated.', 'Grafik güncellenemedi.'), { tone: 'error', announce: false });
+            return false;
         }
+        return false;
     } };
     q<HTMLButtonElement>('#graph-sound').onclick = () => { void engine.unlock().then(() => { audioEnabled = true; q<HTMLButtonElement>('#graph-sound').textContent = t('Sound enabled', 'Ses açık'); move(+slider.value, 'point'); }); };
     q<HTMLInputElement>('#graph-level').oninput = e => engine.level(+(e.currentTarget as HTMLInputElement).value);
@@ -345,9 +358,12 @@ export function mountGraph(host: HTMLElement): {
         const text = await file.text();
         if (request !== csvRead) return;
         readingFile = false;
-        csvRows = parseCSV(text);
+        const rows = parseCSV(text);
+        csvRows = rows;
         q<HTMLButtonElement>('#graph-stop').click();
-        await load();
+        const ok = await load();
+        if (ok && csvRows === rows)
+            toast(t(`CSV loaded — ${rows.length} points.`, `CSV yüklendi — ${rows.length} nokta.`), { tone: 'success' });
     }
     catch (error) {
         if (request !== csvRead) return;
@@ -356,6 +372,7 @@ export function mountGraph(host: HTMLElement): {
         const alert = q('#graph-error');
         alert.textContent = t('Unable to read CSV.', 'CSV okunamadı.');
         alert.hidden = false;
+        toast(t('CSV import failed.', 'CSV içe aktarılamadı.'), { tone: 'error', announce: false });
     } };
     q<HTMLButtonElement>('#graph-csv-clear').onclick = () => { csvRows = undefined; q<HTMLInputElement>('#graph-csv').value = ''; void load(); };
     q<HTMLButtonElement>('#graph-plot').onclick = () => { csvRows = undefined; q<HTMLInputElement>('#graph-csv').value = ''; q<HTMLButtonElement>('#graph-stop').click(); void load(); };
@@ -480,6 +497,7 @@ export function mountGraph(host: HTMLElement): {
         attr('#graph-canvas', 'aria-label', 'Graph canvas. Values and critical points are available below.', 'Grafik tuvali. Değerler ve kritik noktalar aşağıda.');
         options('#graph-example', tr ? examples.map(e=>e.tr) : examples.map(e=>e.name));
         label('graph-x', 'X position', 'X konumu'); text('#graph-prev', 'Previous point', 'Önceki nokta'); text('#graph-next', 'Next point', 'Sonraki nokta');
+        text('#graph-points-empty', 'No critical points to jump to.', 'Gidilecek kritik nokta yok.');
         text('.graph-audio legend', 'Audio', 'Ses');
         text('#graph-sound', audioEnabled ? 'Sound enabled' : 'Enable sound', audioEnabled ? 'Ses açık' : 'Sesi aç');
         text('#graph-play', 'Play graph', 'Grafiği oynat'); text('#graph-stop', 'Stop', 'Durdur');
@@ -533,7 +551,7 @@ export function mountGraph(host: HTMLElement): {
         ++csvRead;
         if (readingFile) q<HTMLInputElement>('#graph-csv').value = '';
         readingFile = false;
-        analyzer.cancel(); q('#graph-loading').textContent = ''; cancelEdit();voice.leave();stopTransient(); try {
+        analyzer.cancel(); setGraphLoading(); cancelEdit();voice.leave();stopTransient(); try {
         navigator.vibrate?.(0);
         }
         catch { } if (liveTimer)
