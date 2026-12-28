@@ -10,6 +10,7 @@ import {createSnapshot,parseSnapshot,downloadSnapshot,snapshotFilename,currentGr
 import {getUiLang,setUiLang,t,onUiLangChange} from './ui/strings';
 import {toast} from './ui/toast';
 import {mountOcrButton} from './ocr';
+import {normalizeOcrLines,planLineEdits} from './ocrEdit';
 import {foldSearchText,highlightTerms} from './search';
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -72,6 +73,8 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
  const reader = mountReader(host,file=>replaceSource(file));
  const deck=mountCards(q('#cards'),reader);
  const marks=createMarks();
+ type OcrEditSession={layer:HTMLElement;toolbar:HTMLElement;editButton:HTMLButtonElement;page:number;pageTexts:{page:number;text:string[]}[];valid:()=>boolean};
+ let ocrEditSession:OcrEditSession|undefined;
  let request=0;
  let generation=0;
  let task: PDFDocumentLoadingTask | undefined;
@@ -84,6 +87,8 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
  const releasePdf = () => {
    request++;
    generation++;
+   const openEditor=root.querySelector<HTMLDialogElement>('#ocr-editor');
+   if(openEditor?.open)openEditor.close();
    observer?.disconnect();
    observer = undefined;
    for (const render of renders.values()) render.cancel();
@@ -232,6 +237,7 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
            p.onfocus=p.onclick=()=>reader.go(p.dataset.passage!);
            layer.append(p);
          }
+         attachOcrEditing(layer,n,pageTexts,valid);
          canvas.after(layer);
          canvas.setAttribute('aria-hidden','true');
          canvas.removeAttribute('aria-label');
@@ -340,6 +346,7 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
  const tools=document.createElement('div');tools.className='passage-tools';
  tools.innerHTML='<button id="saved-passages" data-action="saved-passages" data-i18n="savedPassages">Saved passages</button><button id="paste-text" data-action="paste-text" data-i18n="pasteText">Paste text</button><button id="undo-highlight" data-action="undo-highlight" data-i18n="undoHighlight">Undo highlight change</button><p data-i18n="passagesNote">Passages are saved for this session only. PDF extraction may omit text or change reading order; scanned pages cannot be highlighted.</p><p id="replacement-status" role="status"></p><section id="saved-panel" hidden><h2 id="saved-heading" tabindex="-1" data-i18n="savedPassages">Saved passages</h2><label><span data-i18n="findSaved">Find in saved passages</span><input id="saved-filter" type="search" maxlength="120" autocomplete="off"></label><p id="saved-filter-count" role="status" aria-live="polite"></p><ul id="saved-list"></ul><p id="saved-empty" class="saved-empty" data-i18n="savedEmpty" hidden>No saved passages yet. Select a passage and choose Highlight passage.</p><button id="close-saved" data-action="close-saved" data-i18n="closeSaved">Close saved passages</button></section><dialog id="paste-dialog" aria-label="Paste text" data-i18n-aria="pasteText"><label><span data-i18n="passageText">Passage text</span><textarea id="passage-text"></textarea></label><button id="use-text" data-action="use-text" data-i18n="useText">Use text</button><button id="cancel-paste" data-i18n="cancel">Cancel</button></dialog><dialog id="replace-dialog" aria-label="Replace document" data-i18n-aria="replaceDocument"><p data-i18n="replaceConfirm">Replace this document? Saved passages will be cleared after a successful replacement.</p><button id="confirm-replace" data-i18n="replaceDocument">Replace document</button><button id="cancel-replace" data-i18n="cancel">Cancel</button></dialog>';
  tools.insertAdjacentHTML('beforeend','<dialog id="card-editor" aria-label="Make card" data-i18n-aria="makeCard"><label><span data-i18n="question">Question</span><input id="card-question"></label><label><span data-i18n="answer">Answer</span><textarea id="card-answer"></textarea></label><p id="card-source"></p><p id="card-error" role="alert"></p><button id="save-card" data-i18n="saveCard">Save card</button><button id="cancel-card" data-i18n="cancel">Cancel</button></dialog>');
+ tools.insertAdjacentHTML('beforeend','<dialog id="ocr-editor" aria-labelledby="ocr-editor-title" aria-describedby="ocr-editor-hint"><h2 id="ocr-editor-title" data-i18n="editOcrTitle">Edit recognized text</h2><p id="ocr-editor-hint" data-i18n="editOcrHint">Each line becomes a passage. Correct mistakes, remove lines, or add new ones; existing passage links and highlights stay with their lines.</p><label><span data-i18n="editOcrLabel">Page text</span><textarea id="ocr-editor-text" maxlength="50000" spellcheck="true" autocomplete="off"></textarea></label><p id="ocr-editor-error" role="alert" hidden></p><div class="dialog-actions"><button type="button" id="save-ocr-edit" data-action="save-ocr-edit" data-i18n="saveChanges">Save changes</button><button type="button" id="cancel-ocr-edit" data-action="cancel-ocr-edit" data-i18n="cancel">Cancel</button></div></dialog>');
  host.before(tools);
  const sessionTools=document.createElement('div');sessionTools.className='sidebar-section session-tools';
  sessionTools.innerHTML='<p class="eyebrow" data-i18n="session">SESSION</p><button id="snapshot-export" data-action="snapshot-export" type="button" data-i18n="exportSession">Export session</button><label class="snapshot-import"><span data-i18n="importSession">Import session</span><input id="snapshot-import" type="file" accept="application/json,.json"></label><div class="handout-find"><label><span data-i18n="findHandout">Find in handout</span><input id="find-handout" type="search" maxlength="120" autocomplete="off"></label><div class="find-row"><button id="find-handout-prev" type="button" data-i18n="previous">Previous</button><button id="find-handout-next" type="button" data-i18n="nextMatch">Next</button></div><span id="find-handout-count" role="status" aria-live="polite"></span></div><p id="snapshot-status" role="status" aria-live="polite"></p>';
@@ -379,6 +386,10 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
   next:['Next','İleri'],
   savedPassages:['Saved passages','İşaretli pasajlar'],
   pasteText:['Paste text','Metin yapıştır'],
+  editOcrTitle:['Edit recognized text','Tanınan metni düzenle'],
+  editOcrHint:['Each line becomes a passage. Correct mistakes, remove lines, or add new ones; existing passage links and highlights stay with their lines.','Her satır bir pasaja dönüşür. Hataları düzeltin, satırları kaldırın veya yeni satır ekleyin; mevcut pasaj bağlantıları ve işaretler kendi satırlarında kalır.'],
+  editOcrLabel:['Page text','Sayfa metni'],
+  saveChanges:['Save changes','Değişiklikleri kaydet'],
   undoHighlight:['Undo highlight change','İşaretleme değişikliğini geri al'],
   savedEmpty:['No saved passages yet. Select a passage and choose Highlight passage.','Henüz işaretli pasaj yok. Bir pasaj seçip Pasajı işaretle seçeneğini seçin.'],
   passagesNote:['Passages are saved for this session only. PDF extraction may omit text or change reading order; scanned pages cannot be highlighted.','Pasajlar yalnız bu oturum için saklanır. PDF metin çıkarımı metni atlayabilir veya okuma sırasını değiştirebilir; taranmış sayfalar işaretlenemez.'],
@@ -406,6 +417,19 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
  };
  localizeStatic();
  const editor=q<HTMLDialogElement>('#card-editor');q<HTMLButtonElement>('#cancel-card').dataset.action='cancel-card';q<HTMLButtonElement>('#save-card').dataset.action='save-card';q('#cancel-card').onclick=()=>editor.close();q('#save-card').onclick=()=>{const question=q<HTMLInputElement>('#card-question').value.trim(),answer=q<HTMLTextAreaElement>('#card-answer').value.trim();if(!question||!answer){q('#card-error').textContent=t('Enter a question and answer.','Bir soru ve cevap girin.');return;}if(editor.dataset.source){deck.add({question,answer,sourceId:editor.dataset.source});delete editor.dataset.source;}editor.close();q('#saved-panel').hidden=true;delete root.dataset.switchSaved;setTab('Cards');};
+ const ocrEditor=q<HTMLDialogElement>('#ocr-editor');
+ const ocrText=q<HTMLTextAreaElement>('#ocr-editor-text');
+ const ocrError=q('#ocr-editor-error');
+ const clearOcrError=()=>{ocrError.hidden=true;ocrError.textContent='';delete ocrError.dataset.code;ocrText.removeAttribute('aria-invalid');};
+ ocrText.addEventListener('input',clearOcrError);
+ q('#cancel-ocr-edit').onclick=()=>ocrEditor.close();
+ q('#save-ocr-edit').onclick=()=>saveOcrEdit();
+ ocrEditor.addEventListener('close',()=>{
+   const returnFocus=ocrEditSession?.editButton;
+   ocrEditSession=undefined;
+   clearOcrError();
+   if(returnFocus?.isConnected&&returnFocus.getClientRects().length)returnFocus.focus();
+ });
  const focusPassage=()=>host.querySelector<HTMLElement>('[aria-current=true]')?.focus();
  const closeSaved=()=>{q('#saved-panel').hidden=true;delete root.dataset.switchSaved;focusPassage();};
  const handoutElements=()=>Array.from(host.querySelectorAll<HTMLElement>('[data-passage]:not([data-scan=true])'));
@@ -459,6 +483,100 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
    filterCount.dataset.empty=String(!!needle&&!shown);
    filterCount.textContent=!needle?'':shown?t(`${shown} of ${saved.length} saved passages`,`${saved.length} işaretli pasajdan ${shown} tanesi`):t('No matching saved passages','Eşleşen işaretli pasaj yok');
    q('#saved-empty').hidden=saved.length>0;
+ }
+ function showOcrError(code:'empty'|'many'|'gone',message:string){
+  ocrError.hidden=false;ocrError.textContent=message;ocrError.dataset.code=code;ocrText.setAttribute('aria-invalid','true');ocrText.focus();
+ }
+ const localizeOcrError=()=>{
+  if(ocrError.hidden)return;
+  const messages={empty:t('Enter at least one line of text.','En az bir satır metin girin.'),many:t('Too many lines (maximum 500).','Çok fazla satır (en fazla 500).'),gone:t('This page is no longer available.','Bu sayfa artık kullanılamıyor.')};
+  const code=ocrError.dataset.code as keyof typeof messages|undefined;
+  if(code&&messages[code])ocrError.textContent=messages[code];
+ };
+ function openOcrEditor(session:OcrEditSession){
+  ocrEditSession=session;
+  const lines=Array.from(session.layer.querySelectorAll<HTMLParagraphElement>('p[data-passage]')).map(p=>p.textContent??'');
+  ocrText.value=lines.join('\n');
+  clearOcrError();
+  ocrEditor.showModal();
+  ocrText.focus();
+  ocrText.setSelectionRange(0,0);
+ }
+ function saveOcrEdit(){
+  const session=ocrEditSession;
+  if(!session||!session.valid())return;
+  const lines=normalizeOcrLines(ocrText.value);
+  if(!lines.length){showOcrError('empty',t('Enter at least one line of text.','En az bir satır metin girin.'));return;}
+  if(lines.length>500){showOcrError('many',t('Too many lines (maximum 500).','Çok fazla satır (en fazla 500).'));return;}
+  if(!applyOcrEdit(session,lines)){showOcrError('gone',t('This page is no longer available.','Bu sayfa artık kullanılamıyor.'));return;}
+  const page=session.page;
+  ocrEditor.close();
+  toast(t('Page {n} text updated.','{n}. sayfa metni güncellendi.').replace('{n}',String(page)),{tone:'success'});
+ }
+ function applyOcrEdit(session:OcrEditSession,lines:string[]):boolean{
+  if(!session.valid())return false;
+  const {layer,toolbar,page,pageTexts}=session;
+  const oldEls=Array.from(layer.querySelectorAll<HTMLParagraphElement>('p[data-passage]'));
+  const oldLines=oldEls.map(el=>el.textContent??'');
+  const plan=planLineEdits(oldLines,lines);
+  const activeId=layer.querySelector<HTMLElement>('[aria-current=true]')?.dataset.passage;
+  const firstId=oldEls[0]?.dataset.passage??`${generation}:${page}:1`;
+  const cut=firstId.lastIndexOf(':');
+  const prefix=cut>=0?firstId.slice(0,cut+1):`${generation}:${page}:`;
+  const usedIds=new Set(oldEls.map(el=>el.dataset.passage!));
+  let ordinal=Number(layer.dataset.nextOrdinal??'')||0;
+  if(!ordinal)ordinal=oldEls.reduce((max,el)=>{const id=el.dataset.passage??'';const value=Number(id.slice(id.lastIndexOf(':')+1));return Number.isFinite(value)?Math.max(max,value):max;},0)+1;
+  const kept=new Map<string,string>();
+  const newEls=plan.map(({newIndex,oldIndex},index)=>{
+   let p:HTMLParagraphElement;
+   if(oldIndex!==null)p=oldEls[oldIndex];
+   else{
+    let id:string;
+    do{id=prefix+(ordinal++);}while(usedIds.has(id));
+    usedIds.add(id);
+    p=document.createElement('p');
+    p.dataset.passage=id;
+   }
+   p.textContent=lines[newIndex];
+   p.dataset.page=String(page);
+   p.dataset.line=String(index);
+   p.tabIndex=-1;
+   p.onfocus=p.onclick=()=>reader.go(p.dataset.passage!);
+   if(oldIndex!==null)kept.set(p.dataset.passage!,lines[newIndex]);
+   return p;
+  });
+  layer.dataset.nextOrdinal=String(ordinal);
+  layer.replaceChildren(...newEls,toolbar);
+  const entry=pageTexts.find(item=>item.page===page);
+  if(entry)entry.text=[...lines];else pageTexts.push({page,text:[...lines]});
+  marks.syncPage(page,kept);
+  renderMarks();
+  runFind(false);
+  deck.updateSourceTexts(kept);
+  getA11y()?.pdf?.setPages(pageTexts);
+  const targetId=activeId&&newEls.some(p=>p.dataset.passage===activeId)?activeId:newEls[0]?.dataset.passage;
+  if(targetId)reader.go(targetId);
+  return true;
+ }
+ function attachOcrEditing(layer:HTMLElement,page:number,pageTexts:{page:number;text:string[]}[],valid:()=>boolean){
+  const toolbar=document.createElement('div');toolbar.className='ocr-page-tools';
+  const editButton=document.createElement('button');
+  editButton.type='button';editButton.id=`ocr-edit-${page}`;editButton.className='ocr-edit-button';editButton.dataset.action='edit-ocr-text';
+  const localizeEdit=()=>{
+   editButton.textContent=t('Edit text','Metni düzenle');
+   editButton.setAttribute('aria-label',t(`Edit recognized text on page ${page}`,`Sayfa ${page} metnini düzenle`));
+  };
+  localizeEdit();
+  const stopLocalize=onUiLangChange(()=>{
+   if(!editButton.isConnected){stopLocalize();return;}
+   localizeEdit();
+  });
+  editButton.onclick=()=>{
+   if(!valid()||!editButton.isConnected)return;
+   openOcrEditor({layer,toolbar,editButton,page,pageTexts,valid});
+  };
+  toolbar.append(editButton);
+  layer.append(toolbar);
  }
  savedFilter.addEventListener('input',renderMarks);
  host.addEventListener('passagechange',()=>q('#mark').setAttribute('aria-pressed',String(marks.list().some(p=>p.id===reader.current()?.id))));
@@ -541,7 +659,7 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
  window.addEventListener('pagehide',event=>{releasePdf();if(event.persisted){video.pause();return;}if(pdfUrl)URL.revokeObjectURL(pdfUrl);if(videoUrl)URL.revokeObjectURL(videoUrl);},options.signal?{signal:options.signal}:undefined);
  window.addEventListener('pageshow',event=>{if(event.persisted)void openPdf(pdfUrl??'./demo/notes.pdf');},options.signal?{signal:options.signal}:undefined);
  resets.set(root,async()=>{setTab('PDF');deck.reset();q('#reader').scrollTop=0;if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=undefined;q<HTMLInputElement>('#pdf-file').value='';const pdfReady=openPdf('./demo/notes.pdf');video.pause();video.poster=originalPoster;video.append(track);caption.textContent=originalCaption;if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl=undefined;q<HTMLInputElement>('#video-file').value='';video.src='./demo/lesson.mp4';video.load();video.currentTime=0;return await pdfReady;});
- const localizeUi=()=>{localizeStatic();setTab(section);renderMarks();updateFindCount();};
+ const localizeUi=()=>{localizeStatic();localizeOcrError();setTab(section);renderMarks();updateFindCount();};
  onUiLangChange(localizeUi);
  if(!options.preview)pdfLoad=openPdf('./demo/notes.pdf');
  return dispatch;

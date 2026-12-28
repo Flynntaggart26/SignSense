@@ -22,7 +22,7 @@ export function mountCards(host:HTMLElement,reader:Reader){
   return mine.filter(c=>foldSearchText(c.question+' '+c.answer).includes(n));
  };
  const shownDeck=()=>deck===mine&&needle()?matching():deck;
- function render(animate=false){
+ function render(animate=false,silent=false){
   const shown=shownDeck();
   if(index>=shown.length)index=Math.max(0,shown.length-1);
   q('#sample-deck').setAttribute('aria-pressed',String(deck===samples));
@@ -54,7 +54,7 @@ export function mountCards(host:HTMLElement,reader:Reader){
    const button=root.querySelector<HTMLButtonElement>(`.actions #${id}`);
    if(button)button.disabled=!c;
   }
-  announce(root,c?(flipped?t(`Answer, card ${index+1} of ${shown.length}. ${cardText.textContent}`,`Cevap, ${shown.length} karttan ${index+1}. ${cardText.textContent}`):t(`Question, card ${index+1} of ${shown.length}. ${cardText.textContent}`,`Soru, ${shown.length} karttan ${index+1}. ${cardText.textContent}`)):t('No cards in this deck.','Bu destede kart yok.'));
+  if(!silent)announce(root,c?(flipped?t(`Answer, card ${index+1} of ${shown.length}. ${cardText.textContent}`,`Cevap, ${shown.length} karttan ${index+1}. ${cardText.textContent}`):t(`Question, card ${index+1} of ${shown.length}. ${cardText.textContent}`,`Soru, ${shown.length} karttan ${index+1}. ${cardText.textContent}`)):t('No cards in this deck.','Bu destede kart yok.'));
  }
  const move=(cmd:'next'|'back'|'flip'|'mark')=>{
   const shown=shownDeck();
@@ -86,6 +86,7 @@ export function mountCards(host:HTMLElement,reader:Reader){
   hasMine:()=>mine.length>0,
   myCards:()=>mine.map(c=>({...c})),
   setMine(list:Card[]){mine.splice(0,mine.length,...list.map(c=>({...c})));deck=mine;index=0;flipped=false;render();},
+  updateSourceTexts(texts:ReadonlyMap<string,string>){let changed=false;for(const card of mine){if(!card.sourceId)continue;const next=texts.get(card.sourceId);if(next!==undefined&&card.answer!==next){card.answer=next;changed=true;}}if(changed)render(false,root.dataset.tab!=='Cards');},
   reset(){deck=samples;index=0;flipped=false;render();},
  };
 }

@@ -47,6 +47,34 @@ test('video audio is transcribed on device with timestamped, seekable cues', asy
   await page.locator('#find-seek').click();
   await expect(cues.first()).toHaveAttribute('aria-current', 'true');
 
+  // Cues can be corrected without re-running speech recognition.
+  const edit = page.locator('#transcript-edit');
+  await expect(edit).toBeVisible();
+  await expect(edit).toHaveText('Edit transcript');
+  await edit.click();
+  const dialog = page.locator('#transcript-editor');
+  await expect(dialog).toBeVisible();
+  const fields = dialog.locator('textarea');
+  const cueCount = await cues.count();
+  await expect(fields).toHaveCount(cueCount);
+  await expect(fields.first()).toBeFocused();
+  await fields.first().fill('Edited capital cue');
+  await page.getByRole('button', {name: 'Save changes', exact: true}).click();
+  await expect(dialog).toBeHidden();
+  await expect(edit).toBeFocused();
+  await expect(cues).toHaveCount(cueCount);
+  await expect(cues.first()).toContainText('Edited capital cue');
+  await expect(cues.first()).not.toContainText(/capital of Turkey/i);
+  await expect(cues.first()).toHaveAttribute('aria-label', /Edited capital cue/);
+  await expect(page.locator('#find-query')).toHaveValue('capital');
+  await expect(page.locator('#find-count')).toHaveText('1 of 1');
+  await page.locator('#find-query').fill('Edited capital');
+  await expect(page.locator('#find-count')).toHaveText('1 of 1');
+  await page.locator('#find-seek').click();
+  await expect(cues.first()).toHaveAttribute('aria-current', 'true');
+  await cues.nth(1).click();
+  await expect(second).toHaveAttribute('aria-current', 'true');
+
   expect(external).toEqual([]);
 });
 
