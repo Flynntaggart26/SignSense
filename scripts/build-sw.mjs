@@ -5,7 +5,7 @@ import {join,relative,resolve,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 // Only the app shell and small bundled demo files are precached. Large on-demand
-// models (tts/, vision/) stay network/cache managed by their own features.
+// models (tts/, vision/, ocr/, stt/) stay network/cache managed by their own features.
 const INCLUDE_DIRS=['assets','demo','icons'];
 
 async function walk(root,dir=''){
@@ -24,7 +24,12 @@ export async function collectPrecache(distDir){
   if(existsSync(join(distDir,'manifest.webmanifest')))files.push('manifest.webmanifest');
   for(const dir of INCLUDE_DIRS){
     if(!existsSync(join(distDir,dir)))continue;
-    for(const file of await walk(distDir,dir))files.push(file);
+    for(const file of await walk(distDir,dir)){
+      // The speech worker loads its wasm from stt/ via ORT wasmPaths; the
+      // hashed copy Vite emits is unused and must not bloat the precache.
+      if(/^assets\/ort-wasm-.*\.wasm$/.test(file.split(sep).join('/')))continue;
+      files.push(file);
+    }
   }
   return ['./',...files.map(file=>'./'+file.split(sep).join('/'))];
 }
@@ -93,7 +98,7 @@ self.addEventListener('fetch',event=>{
   // Large on-demand models and media streams use their own caching/range handling.
   const scope=scopeUrl();
   const path=url.pathname.slice(scope.pathname.length);
-  if(path.startsWith('tts/')||path.startsWith('vision/'))return;
+  if(path.startsWith('tts/')||path.startsWith('vision/')||path.startsWith('ocr/')||path.startsWith('stt/'))return;
   if(request.headers.has('range'))return;
 
   if(request.mode==='navigate'){

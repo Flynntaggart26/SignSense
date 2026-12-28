@@ -214,29 +214,36 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
        limitation.className='scan-limitations';
        limitation.textContent=t('Text extraction is unavailable. This page cannot be reflowed or highlighted.','Metin çıkarımı kullanılamıyor. Bu sayfa yeniden akıtılamaz veya işaretlenemez.');
               target.append(limitation);
-       const ocrButton=mountOcrButton(canvas,n,getUiLang()==='tr'?'tur':'eng',(text)=>
-       {
+       const ocrButton=mountOcrButton(canvas,n,(text)=>{
+         if(!valid())return;
+         const lines=text.split(/\n+/).map(line=>line.trim()).filter(Boolean);
+         if(!lines.length)return;
          label.remove();limitation.remove();ocrButton.remove();
-         canvas.dataset.scan='false';
-         canvas.removeAttribute('aria-label');
-         const layer = document.createElement('div');
-         layer.className = 'text-lines';
-         const lines = text.split(/\n+/).filter(line=>line.trim().length>0);
+         const entry=pageTexts.find(page=>page.page===n);
+         if(entry)entry.text=lines;else pageTexts.push({page:n,text:lines});
+         const layer=document.createElement('div');
+         layer.className='text-lines';
          let ordinal=0;
-         for (const line of lines) {
-           const p = document.createElement('p');
-           p.textContent = line;
-           p.tabIndex = -1;
-           p.dataset.page = String(n);
-           p.dataset.passage = generation+':'+n+':'+(++ordinal);
-           p.dataset.line = String(ordinal-1);
-           p.onfocus = p.onclick = () => reader.go(p.dataset.passage!);
+         for(const line of lines){
+           const p=document.createElement('p');
+           p.textContent=line;p.tabIndex=-1;p.dataset.page=String(n);
+           p.dataset.passage=generation+':'+n+':'+(++ordinal);
+           p.dataset.line=String(ordinal-1);
+           p.onfocus=p.onclick=()=>reader.go(p.dataset.passage!);
            layer.append(p);
          }
-         target.append(layer);
-         marks.clear();deck.clearMine();renderMarks();
+         canvas.after(layer);
+         canvas.setAttribute('aria-hidden','true');
+         canvas.removeAttribute('aria-label');
+         canvas.classList.remove('focused');
+         canvas.removeAttribute('aria-current');
+         canvas.tabIndex=-1;
+         delete canvas.dataset.passage;
+         delete canvas.dataset.scan;
+         canvas.onfocus=canvas.onclick=null;
+         getA11y()?.pdf?.setPages(pageTexts);
          reader.go(layer.firstElementChild!.getAttribute('data-passage')!);
-         toast(t('Page {n} is now readable and highlightable.', '{n}. sayfa artık okunabilir ve işaretlenebilir.').replace('{n}',String(n)),{tone:'success'});
+         toast(t('Page {n} is now readable and highlightable.','{n}. sayfa artık okunabilir ve işaretlenebilir.').replace('{n}',String(n)),{tone:'success'});
        });
        target.append(ocrButton);
        canvas.dataset.passage = `${generation}:${n}:1`;

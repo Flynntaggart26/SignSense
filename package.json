@@ -8,10 +8,13 @@
     "test": "vitest run --config vitest.config.ts",
     "build": "tsc --noEmit && vite build && node scripts/build-sw.mjs",
     "prepare:vision": "node scripts/assets.mjs",
-    "prepare:tts": "node scripts/prepare-tts.mjs"
+    "prepare:tts": "node scripts/prepare-tts.mjs",
+    "prepare:ocr": "node scripts/prepare-ocr.mjs",
+    "prepare:stt": "node scripts/prepare-stt.mjs"
   },
   "dependencies": {
     "@diffusionstudio/piper-wasm": "^1.0.0",
+    "@huggingface/transformers": "^3.8.1",
     "@mediapipe/tasks-vision": "0.10.18",
     "mathjs": "15.3.0",
     "onnxruntime-web": "^1.18.0",

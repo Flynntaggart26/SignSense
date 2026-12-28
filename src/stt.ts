@@ -1,165 +1,161 @@
-// STT (Speech-to-Text) for generating video transcripts from audio.
-// Uses the browser's Web Speech API (SpeechRecognition) which runs locally.
-// Supported in Chrome/Edge; unsupported browsers get a clear message.
-import {t, onUiLangChange} from './ui/strings';
-import {toast} from './ui/toast';
+// On-device speech-to-text for lecture videos.
+// Decodes the video's own audio track to 16 kHz mono and transcribes it in a
+// local worker with the quantized Whisper tiny model from /stt/. No audio,
+// microphone stream, or text leaves the device.
+import {t} from './ui/strings';
+import {cuesFromChunks, type SttChunk, type SttCue} from './sttCues';
 
-const SPEECH_LANGS: Record<string, string> = {
-  en: 'en-US',
-  tr: 'tr-TR',
+export type {SttCue} from './sttCues';
+export {formatCueTime, cuesFromChunks} from './sttCues';
+
+export type SttLang = 'en' | 'tr';
+export type SttProgress =
+  | {stage: 'decode'}
+  | {stage: 'model'; percent: number}
+  | {stage: 'transcribe'};
+
+type Job = {
+  onProgress?: (progress: SttProgress) => void;
+  resolve: (cues: SttCue[]) => void;
+  reject: (error: Error) => void;
 };
 
-type Cue = {start: number; end: number; text: string};
+let worker: Worker | undefined;
+let activeJob: Job | undefined;
+let cues: SttCue[] = [];
+let jobCounter = 0;
 
-let recognition: any = undefined;
-let active = false;
-let transcriptCues: Cue[] = [];
+export const isSttSupported = (): boolean =>
+  typeof window !== 'undefined' &&
+  typeof Worker !== 'undefined' &&
+  typeof OfflineAudioContext !== 'undefined' &&
+  typeof WebAssembly !== 'undefined';
 
-const getRecognitionCtor = (): any => {
-  const w = window as Window & {
-    SpeechRecognition?: any;
-    webkitSpeechRecognition?: any;
+export const normalizeSttLang = (lang: string): SttLang =>
+  lang.toLowerCase().split('-')[0] === 'tr' ? 'tr' : 'en';
+
+export const describeSttProgress = (progress: SttProgress): string => {
+  if (progress.stage === 'decode') {
+    return t('Reading the video audio…', 'Video sesi okunuyor…');
+  }
+  if (progress.stage === 'model') {
+    const percent = Math.max(0, Math.min(100, Math.round(progress.percent * 100)));
+    return t(`Loading the speech model… ${percent}%`, `Konuşma modeli yükleniyor… %${percent}`);
+  }
+  return t('Transcribing on this device…', 'Bu cihazda yazıya dökülüyor…');
+};
+
+const ensureWorker = (): Worker => {
+  if (worker) return worker;
+  const created = new Worker(new URL('./stt.worker.ts', import.meta.url), {type: 'module'});
+  created.onmessage = (event: MessageEvent<any>) => {
+    const data = event.data;
+    const job = activeJob;
+    if (!job || !data) return;
+    if (data.type === 'progress') {
+      if (data.stage === 'model') job.onProgress?.({stage: 'model', percent: Number(data.percent) || 0});
+      else if (data.stage === 'transcribe') job.onProgress?.({stage: 'transcribe'});
+      return;
+    }
+    if (data.type === 'result') {
+      activeJob = undefined;
+      cues = cuesFromChunks(data.chunks as SttChunk[], String(data.text ?? ''), Number(data.duration ?? 0));
+      job.resolve(cues);
+      return;
+    }
+    if (data.type === 'error') {
+      activeJob = undefined;
+      job.reject(new Error(String(data.message ?? t('Speech recognition failed.', 'Konuşma tanıma başarısız.'))));
+    }
   };
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+  created.onerror = event => {
+    const job = activeJob;
+    activeJob = undefined;
+    worker = undefined;
+    created.terminate();
+    job?.reject(new Error(event.message || t('The speech recognition worker failed to start.', 'Konuşma tanıma çalışanı başlatılamadı.')));
+  };
+  worker = created;
+  return created;
 };
 
-export const isSttSupported = (): boolean => {
-  return getRecognitionCtor() !== null;
+const decodeAudio = async (source: string): Promise<{audio: Float32Array; duration: number}> => {
+  let data: ArrayBuffer;
+  try {
+    const response = await fetch(source);
+    if (!response.ok) throw new Error(String(response.status));
+    data = await response.arrayBuffer();
+  } catch {
+    throw new Error(t('The video audio could not be read.', 'Videonun sesi okunamadı.'));
+  }
+  let buffer: AudioBuffer;
+  try {
+    // decodeAudioData resamples to the context's sample rate, giving Whisper
+    // the 16 kHz mono input it expects.
+    const context = new OfflineAudioContext(1, 1, 16000);
+    buffer = await context.decodeAudioData(data);
+  } catch {
+    throw new Error(t("This video's audio format cannot be decoded in this browser.", 'Bu videonun ses biçimi bu tarayıcıda çözülemiyor.'));
+  }
+  const length = buffer.length;
+  const mixed = new Float32Array(length);
+  const channels = Math.max(1, buffer.numberOfChannels);
+  for (let channel = 0; channel < channels; channel++) {
+    const samples = buffer.getChannelData(channel);
+    for (let i = 0; i < length; i++) mixed[i] += samples[i] / channels;
+  }
+  return {audio: mixed, duration: buffer.duration};
 };
 
 export const transcribeVideo = async (
   video: HTMLVideoElement,
   langCode: string,
-  onCue: (cue: Cue) => void,
-  onStatus: (message: string) => void,
-): Promise<void> => {
-  const Recognition = getRecognitionCtor();
-  if (!Recognition) {
-    onStatus(t('Speech recognition is not supported in this browser.', 'Konuşma tanıma bu tarayıcıda desteklenmiyor.'));
-    return;
+  onProgress?: (progress: SttProgress) => void,
+): Promise<SttCue[]> => {
+  if (!isSttSupported()) {
+    throw new Error(t('On-device transcription is not available in this browser.', 'Cihazda transkripsiyon bu tarayıcıda kullanılamıyor.'));
   }
-
-  active = true;
-  transcriptCues = [];
-  const rec = new Recognition();
-  rec.lang = SPEECH_LANGS[langCode] ?? 'en-US';
-  rec.continuous = true;
-  rec.interimResults = false;
-  rec.maxAlternatives = 1;
-
-  const localizeStatus = (key: string, tr: string) => onStatus(t(key, tr));
-
-  rec.onstart = () => {
-    active = true;
-    localizeStatus('Listening…', 'Dinleniyor…');
-  };
-
-  rec.onresult = (e: any) => {
-    if (!active || recognition !== rec) return;
-    for (let i = e.resultIndex; i < e.results.length; i++) {
-      const result = e.results[i];
-      if (!result.isFinal) continue;
-      const text = result[0].transcript.trim();
-      if (!text) continue;
-      const start = video.currentTime;
-      const end = Math.min(start + 5, video.duration || start + 5);
-      const cue: Cue = {start, end, text};
-      transcriptCues.push(cue);
-      onCue(cue);
-    }
-  };
-
-  rec.onerror = (event: any) => {
-    if (!active || recognition !== rec) return;
-    active = false;
-    let message = t('Speech recognition error.', 'Konuşma tanıma hatası.');
-    if (event.error === 'not-allowed') message = t('Microphone access was denied.', 'Mikrofon erişimi reddedildi.');
-    else if (event.error === 'no-speech') message = t('No speech detected.', 'Konuşma algılanamadı.');
-    else if (event.error === 'audio-capture') message = t('No microphone available.', 'Mikrofon bulunamadı.');
-    else if (event.error === 'not-supported') message = t('Speech recognition not supported.', 'Konuşma tanıma desteklenmiyor.');
-    onStatus(message);
-    try { rec.stop(); } catch {}
-  };
-
-  rec.onend = () => {
-    if (!active || recognition !== rec) return;
-    active = false;
-    recognition = undefined;
-    if (transcriptCues.length === 0) {
-      onStatus(t('No speech was recognized.', 'Hiç konuşma tanınmadı.'));
-    } else {
-      onStatus(t('Transcript generated: {n} segment(s).', '{n} bölümlük transkript oluşturuldu.').replace('{n}', String(transcriptCues.length)));
-    }
-  };
-
-  recognition = rec;
-  try {
-    rec.start();
-  } catch (error) {
-    active = false;
-    recognition = undefined;
-    onStatus(t('Could not start recognition: {0}', 'Tanıma başlatılamadı: {0}').replace('{0}', error instanceof Error ? error.message : String(error)));
+  const source = video.currentSrc || video.src || video.querySelector('source')?.src || '';
+  if (!source) {
+    throw new Error(t('Open a video first.', 'Önce bir video açın.'));
   }
+  if (activeJob) {
+    // Interrupt a running transcription by replacing its worker.
+    worker?.terminate();
+    worker = undefined;
+    const previous = activeJob;
+    activeJob = undefined;
+    previous.resolve([]);
+  }
+  const jobId = ++jobCounter;
+  cues = [];
+  onProgress?.({stage: 'decode'});
+  const {audio, duration} = await decodeAudio(source);
+  if (jobId !== jobCounter) return [];
+
+  return new Promise<SttCue[]>((resolve, reject) => {
+    const target = ensureWorker();
+    activeJob = {onProgress, resolve, reject};
+    target.postMessage(
+      {type: 'transcribe', audio, lang: normalizeSttLang(langCode), baseUrl: document.baseURI, duration},
+      [audio.buffer],
+    );
+  });
 };
 
 export const stopTranscription = (): void => {
-  active = false;
-  if (recognition) {
-    try { recognition.stop(); } catch {}
-    recognition = undefined;
+  jobCounter += 1;
+  const job = activeJob;
+  activeJob = undefined;
+  job?.resolve([]);
+  if (worker) {
+    worker.terminate();
+    worker = undefined;
   }
 };
 
-export const getTranscriptCues = (): Cue[] => {
-  return [...transcriptCues];
-};
+export const getTranscriptCues = (): SttCue[] => [...cues];
 
 export const clearTranscriptCues = (): void => {
-  transcriptCues = [];
-};
-
-// UI integration: adds a "Generate transcript" button when no captions are available.
-export const mountSttButton = (
-  video: HTMLVideoElement,
-  langCode: string,
-  onCues: (cues: Cue[]) => void,
-): HTMLButtonElement => {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'stt-button';
-  button.setAttribute('aria-label', t('Generate transcript from audio', 'Sesden transkript oluştur'));
-  button.textContent = t('Generate transcript', 'Transkript oluştur');
-
-  let running = false;
-  const localize = () => {
-    button.setAttribute('aria-label', t('Generate transcript from audio', 'Sesden transkript oluştur'));
-    button.textContent = running
-      ? t('Generating…', 'Oluşturuluyor…')
-      : t('Generate transcript', 'Transkript oluştur');
-    button.disabled = running || !isSttSupported();
-    if (!isSttSupported()) button.title = t('Speech recognition is not supported in this browser.', 'Konuşma tanıma bu tarayıcıda desteklenmiyor.');
-  };
-  localize();
-  onUiLangChange(localize);
-
-  button.onclick = async () => {
-    if (running) return;
-    running = true;
-    localize();
-    clearTranscriptCues();
-    onCues([]);
-    try {
-      await transcribeVideo(video, langCode, (cue) => {
-        transcriptCues.push(cue);
-        onCues(transcriptCues);
-      }, (message) => {
-        toast(message, {tone: 'info'});
-      });
-    } finally {
-      running = false;
-      localize();
-    }
-  };
-
-  return button;
+  cues = [];
 };
