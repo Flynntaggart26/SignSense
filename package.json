@@ -7,6 +7,7 @@
     "preview": "vite preview",
     "test": "vitest run --config vitest.config.ts",
     "build": "tsc --noEmit && vite build && node scripts/build-sw.mjs",
+    "tauri": "tauri",
     "prepare:vision": "node scripts/assets.mjs",
     "prepare:tts": "node scripts/prepare-tts.mjs",
     "prepare:ocr": "node scripts/prepare-ocr.mjs",
@@ -16,6 +17,7 @@
     "@diffusionstudio/piper-wasm": "^1.0.0",
     "@huggingface/transformers": "^3.8.1",
     "@mediapipe/tasks-vision": "0.10.18",
+    "@tauri-apps/api": "^2.13.0",
     "mathjs": "15.3.0",
     "onnxruntime-web": "^1.18.0",
     "pdfjs-dist": "^4.10.38",
@@ -24,6 +26,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.49.1",
+    "@tauri-apps/cli": "^2.13.1",
     "jsdom": "25.0.1",
     "typescript": "^5.7.2",
     "vite": "^6.0.5",
