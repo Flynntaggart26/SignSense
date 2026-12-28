@@ -1,4 +1,5 @@
 import {mountStudy,type Command} from './study';
+import {isResumeEnabled,setResumeEnabled} from './reading-position';
 import {start} from './camera';
 import {features,gate,type Point,type Label} from './gesture';
 import {csv,trialCapture,type Trial} from './collect';
@@ -156,6 +157,7 @@ a11yPanel.innerHTML=`
 <label class="a11y-field"><span id="a11y-ui-lang-label">${t('Language','Dil')}</span> <select id="a11y-ui-lang"><option value="en">English</option><option value="tr">Türkçe</option></select></label>
 <label class="a11y-check"><input id="a11y-voice-commands" type="checkbox"> <span id="a11y-voice-commands-label">${t('Voice commands','Sesli komutlar')}</span></label>
 <label class="a11y-check"><input id="a11y-auto-read" type="checkbox"> <span id="a11y-auto-read-label">${t('Read PDF automatically when opened','PDF açılınca otomatik oku')}</span></label>
+<label class="a11y-check"><input id="a11y-resume-pos" type="checkbox"> <span id="a11y-resume-pos-label">${t('Resume where I left off','Kaldığım yerden devam et')}</span></label>
 <label class="a11y-field"><span id="a11y-voice-select-label">${t('Voice library','Ses kütüphanesi')}</span> <select id="a11y-voice-select" aria-describedby="a11y-voice-note"></select></label>
 <p id="a11y-voice-note" class="a11y-hint">${t('Neural voices run on your device. Voices that need downloading are fetched once on first selection and cached in this browser.','Nöral sesler cihazınızda üretilir. İndirilecek sesler ilk seçimde bir kez indirilir ve bu tarayıcıda saklanır.')}</p>
 <div class="a11y-row"><button type="button" id="a11y-read-pdf">${t('Read PDF page','PDF sayfasını oku')}</button><button type="button" id="a11y-read-all-pdf">${t('Read all','Tümünü oku')}</button></div>
@@ -173,6 +175,7 @@ const applyUiLabels=()=>{
   a11yPanel.querySelector('#a11y-ui-lang-label')!.textContent=t('Language','Dil');
   a11yPanel.querySelector('#a11y-voice-commands-label')!.textContent=t('Voice commands','Sesli komutlar');
   a11yPanel.querySelector('#a11y-auto-read-label')!.textContent=t('Read PDF automatically when opened','PDF açılınca otomatik oku');
+  a11yPanel.querySelector('#a11y-resume-pos-label')!.textContent=t('Resume where I left off','Kaldığım yerden devam et');
   a11yPanel.querySelector('#a11y-voice-select-label')!.textContent=t('Voice library','Ses kütüphanesi');
   a11yPanel.querySelector('#a11y-voice-note')!.textContent=t('Neural voices run on your device. Voices that need downloading are fetched once on first selection and cached in this browser.','Nöral sesler cihazınızda üretilir. İndirilecek sesler ilk seçimde bir kez indirilir ve bu tarayıcıda saklanır.');
   a11yPanel.querySelector('#a11y-read-pdf')!.textContent=t('Read PDF page','PDF sayfasını oku');
@@ -230,6 +233,14 @@ autoReadChk.onchange=()=>{
   a11yStatus.textContent=autoReadChk.checked
     ?t('The first page will be read automatically when a PDF opens.','PDF açıldığında ilk sayfa otomatik okunacak.')
     :t('Automatic reading turned off.','Otomatik okuma kapatıldı.');
+};
+const resumeChk=a11yPanel.querySelector<HTMLInputElement>('#a11y-resume-pos')!;
+resumeChk.checked=isResumeEnabled();
+resumeChk.onchange=()=>{
+  setResumeEnabled(resumeChk.checked);
+  a11yStatus.textContent=resumeChk.checked
+    ?t('Resume where I left off is on.','Kaldığım yerden devam et açık.')
+    :t('Resume where I left off is off.','Kaldığım yerden devam et kapalı.');
 };
 const voiceSel=a11yPanel.querySelector<HTMLSelectElement>('#a11y-voice-select')!;
 const refreshVoices=()=>{

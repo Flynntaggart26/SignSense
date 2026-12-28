@@ -12,6 +12,7 @@ import {toast} from './ui/toast';
 import {mountOcrButton} from './ocr';
 import {normalizeOcrLines,planLineEdits} from './ocrEdit';
 import {foldSearchText,highlightTerms} from './search';
+import {fileKeyFor,getPosition,isResumeEnabled,savePosition,setResumeEnabled,forgetPosition,type ReadingPosition} from './reading-position';
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { PDFDocumentProxy, PDFDocumentLoadingTask, RenderTask, TextItem } from 'pdfjs-dist/types/src/display/api';
@@ -248,7 +249,7 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
          delete canvas.dataset.scan;
          canvas.onfocus=canvas.onclick=null;
          getA11y()?.pdf?.setPages(pageTexts);
-         reader.go(layer.firstElementChild!.getAttribute('data-passage')!);
+         if(pendingResume){showResumeDialog(pendingResume.fileKey,pendingResume.pos);pendingResume=undefined;}else{reader.go(layer.firstElementChild!.getAttribute('data-passage')!);}
          toast(t('Page {n} is now readable and highlightable.','{n}. sayfa artık okunabilir ve işaretlenebilir.').replace('{n}',String(n)),{tone:'success'});
        });
        target.append(ocrButton);
@@ -284,7 +285,7 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
    } catch(error) {observer?.disconnect();for(const render of renders.values())render.cancel();throw error;}
    finally {if(!valid())observer?.disconnect();}
  };
- const openPdf = async (url:string):Promise<boolean> => {
+ const openPdf = async (url:string,autoGo=true):Promise<boolean> => {
    const ticket=++request,owner=pdfjs.getDocument(url),target=document.createElement('div');
    setReaderLoading(true);
    try {
@@ -295,7 +296,7 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
      releasePdf();task=owner;observer=staged.observer;
      renders=staged.renders;
      host.replaceChildren(...target.childNodes);marks.clear();deck.clearMine();renderMarks();
-     reader.go(host.querySelector<HTMLElement>('[data-passage]')!.dataset.passage!);host.scrollTo({top:0,behavior:'instant'});
+     if(autoGo){reader.go(host.querySelector<HTMLElement>('[data-passage]')!.dataset.passage!);host.scrollTo({top:0,behavior:'instant'});}
      setReaderLoading(false);
      return true;
    }catch{await owner.destroy().catch(()=>{});if(ticket===request){setReaderLoading(false);reportReplacement(t('Could not open document','Belge açılamadı'),'error');}return false;}
@@ -307,13 +308,13 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
      if(!paragraphs.length){reportReplacement(t('Enter some text','Biraz metin girin'),'error');return false;}
      ++request;releasePdf();const layer=document.createElement('div');layer.className='text-lines';
      paragraphs.forEach((text,i)=>{const p=document.createElement('p');p.textContent=text;p.dataset.page='1';p.dataset.passage=generation+':1:'+(i+1);p.tabIndex=-1;p.onclick=p.onfocus=()=>reader.go(p.dataset.passage!);layer.append(p);});
-     host.append(layer);marks.clear();deck.clearMine();renderMarks();reader.view('reading');reader.go(layer.firstElementChild!.getAttribute('data-passage')!);
+     host.append(layer);marks.clear();deck.clearMine();renderMarks();reader.view('reading');if(pendingResume){showResumeDialog(pendingResume.fileKey,pendingResume.pos);pendingResume=undefined;}else{reader.go(layer.firstElementChild!.getAttribute('data-passage')!);}
      if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=undefined;
      toast(t('Document opened.','Belge açıldı.'),{tone:'success'});
      return true;
    }
-   const url=URL.createObjectURL(file),ok=await openPdf(url);
-   if(ok){if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=url;deck.clearMine();toast(t('Document opened.','Belge açıldı.'),{tone:'success'});}else URL.revokeObjectURL(url);return ok;
+   const url=URL.createObjectURL(file),ok=await openPdf(url,false);
+   if(ok){if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=url;deck.clearMine();const fileKey=fileKeyFor(file);currentFileKey=fileKey;const pos=getPosition(fileKey);if(pos&&isResumeEnabled()){pendingResume={fileKey,pos};}else{reader.go(host.querySelector<HTMLElement>('[data-passage]')!.dataset.passage!);host.scrollTo({top:0,behavior:'instant'});}toast(t('Document opened.','Belge açıldı.'),{tone:'success'});}else URL.revokeObjectURL(url);return ok;
  };
  const dispatch = (command: Command) => {
    if (root.dataset.collecting === 'true') return;
@@ -347,7 +348,8 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
  tools.innerHTML='<button id="saved-passages" data-action="saved-passages" data-i18n="savedPassages">Saved passages</button><button id="paste-text" data-action="paste-text" data-i18n="pasteText">Paste text</button><button id="undo-highlight" data-action="undo-highlight" data-i18n="undoHighlight">Undo highlight change</button><p data-i18n="passagesNote">Passages are saved for this session only. PDF extraction may omit text or change reading order; scanned pages cannot be highlighted.</p><p id="replacement-status" role="status"></p><section id="saved-panel" hidden><h2 id="saved-heading" tabindex="-1" data-i18n="savedPassages">Saved passages</h2><label><span data-i18n="findSaved">Find in saved passages</span><input id="saved-filter" type="search" maxlength="120" autocomplete="off"></label><p id="saved-filter-count" role="status" aria-live="polite"></p><ul id="saved-list"></ul><p id="saved-empty" class="saved-empty" data-i18n="savedEmpty" hidden>No saved passages yet. Select a passage and choose Highlight passage.</p><button id="close-saved" data-action="close-saved" data-i18n="closeSaved">Close saved passages</button></section><dialog id="paste-dialog" aria-label="Paste text" data-i18n-aria="pasteText"><label><span data-i18n="passageText">Passage text</span><textarea id="passage-text"></textarea></label><button id="use-text" data-action="use-text" data-i18n="useText">Use text</button><button id="cancel-paste" data-i18n="cancel">Cancel</button></dialog><dialog id="replace-dialog" aria-label="Replace document" data-i18n-aria="replaceDocument"><p data-i18n="replaceConfirm">Replace this document? Saved passages will be cleared after a successful replacement.</p><button id="confirm-replace" data-i18n="replaceDocument">Replace document</button><button id="cancel-replace" data-i18n="cancel">Cancel</button></dialog>';
  tools.insertAdjacentHTML('beforeend','<dialog id="card-editor" aria-label="Make card" data-i18n-aria="makeCard"><label><span data-i18n="question">Question</span><input id="card-question"></label><label><span data-i18n="answer">Answer</span><textarea id="card-answer"></textarea></label><p id="card-source"></p><p id="card-error" role="alert"></p><button id="save-card" data-i18n="saveCard">Save card</button><button id="cancel-card" data-i18n="cancel">Cancel</button></dialog>');
  tools.insertAdjacentHTML('beforeend','<dialog id="ocr-editor" aria-labelledby="ocr-editor-title" aria-describedby="ocr-editor-hint"><h2 id="ocr-editor-title" data-i18n="editOcrTitle">Edit recognized text</h2><p id="ocr-editor-hint" data-i18n="editOcrHint">Each line becomes a passage. Correct mistakes, remove lines, or add new ones; existing passage links and highlights stay with their lines.</p><label><span data-i18n="editOcrLabel">Page text</span><textarea id="ocr-editor-text" maxlength="50000" spellcheck="true" autocomplete="off"></textarea></label><p id="ocr-editor-error" role="alert" hidden></p><div class="dialog-actions"><button type="button" id="save-ocr-edit" data-action="save-ocr-edit" data-i18n="saveChanges">Save changes</button><button type="button" id="cancel-ocr-edit" data-action="cancel-ocr-edit" data-i18n="cancel">Cancel</button></div></dialog>');
- host.before(tools);
+ tools.insertAdjacentHTML('beforeend','<dialog id="resume-dialog" aria-labelledby="resume-title" aria-describedby="resume-desc"><h2 id="resume-title" data-i18n="resumeTitle">Resume reading</h2><p id="resume-desc" data-i18n="resumePrompt">Return to page {page}?</p><p id="resume-preview" class="resume-preview"></p><div class="dialog-actions"><button type="button" id="resume-resume" data-action="resume-resume" data-i18n="resumeResume">Resume</button><button type="button" id="resume-restart" data-action="resume-restart" data-i18n="resumeRestart">Start from beginning</button><button type="button" id="resume-forget" data-action="resume-forget" data-i18n="resumeForget">Forget position</button></div></dialog>');
+  host.before(tools);
  const sessionTools=document.createElement('div');sessionTools.className='sidebar-section session-tools';
  sessionTools.innerHTML='<p class="eyebrow" data-i18n="session">SESSION</p><button id="snapshot-export" data-action="snapshot-export" type="button" data-i18n="exportSession">Export session</button><label class="snapshot-import"><span data-i18n="importSession">Import session</span><input id="snapshot-import" type="file" accept="application/json,.json"></label><div class="handout-find"><label><span data-i18n="findHandout">Find in handout</span><input id="find-handout" type="search" maxlength="120" autocomplete="off"></label><div class="find-row"><button id="find-handout-prev" type="button" data-i18n="previous">Previous</button><button id="find-handout-next" type="button" data-i18n="nextMatch">Next</button></div><span id="find-handout-count" role="status" aria-live="polite"></span></div><p id="snapshot-status" role="status" aria-live="polite"></p>';
  root.querySelector('.sidebar')?.append(sessionTools);
@@ -410,6 +412,11 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
   findHandout:['Find in handout','Broşürde bul'],
   previous:['Previous','Önceki'],
   nextMatch:['Next','Sonraki'],
+  resumeTitle:['Resume reading','Okumaya devam et'],
+  resumePrompt:['Return to page {page}?','{page}. sayfaya dönülsün mü?'],
+  resumeResume:['Resume','Devam et'],
+  resumeRestart:['Start from beginning','Baştan başla'],
+  resumeForget:['Forget position','Konumu unut'],
  };
  const localizeStatic=()=>{
   for(const el of root.querySelectorAll<HTMLElement>('[data-i18n]')){const s=copy[el.dataset.i18n!];if(s)el.textContent=t(s[0],s[1]);}
@@ -579,7 +586,7 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
   layer.append(toolbar);
  }
  savedFilter.addEventListener('input',renderMarks);
- host.addEventListener('passagechange',()=>q('#mark').setAttribute('aria-pressed',String(marks.list().some(p=>p.id===reader.current()?.id))));
+ host.addEventListener('passagechange',()=>{q('#mark').setAttribute('aria-pressed',String(marks.list().some(p=>p.id===reader.current()?.id)));scheduleSavePosition();});
  q('#saved-passages').onclick=()=>{renderMarks();q('#saved-panel').hidden=false;q('#saved-heading').focus();};q('#close-saved').onclick=closeSaved;
  q('#undo-highlight').onclick=()=>{marks.undo();renderMarks();};
  q<HTMLButtonElement>('#snapshot-export').onclick=()=>{
@@ -659,8 +666,53 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
  window.addEventListener('pagehide',event=>{releasePdf();if(event.persisted){video.pause();return;}if(pdfUrl)URL.revokeObjectURL(pdfUrl);if(videoUrl)URL.revokeObjectURL(videoUrl);},options.signal?{signal:options.signal}:undefined);
  window.addEventListener('pageshow',event=>{if(event.persisted)void openPdf(pdfUrl??'./demo/notes.pdf');},options.signal?{signal:options.signal}:undefined);
  resets.set(root,async()=>{setTab('PDF');deck.reset();q('#reader').scrollTop=0;if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=undefined;q<HTMLInputElement>('#pdf-file').value='';const pdfReady=openPdf('./demo/notes.pdf');video.pause();video.poster=originalPoster;video.append(track);caption.textContent=originalCaption;if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl=undefined;q<HTMLInputElement>('#video-file').value='';video.src='./demo/lesson.mp4';video.load();video.currentTime=0;return await pdfReady;});
- const localizeUi=()=>{localizeStatic();localizeOcrError();setTab(section);renderMarks();updateFindCount();};
- onUiLangChange(localizeUi);
+ let saveTimeout:number|undefined;
+const scheduleSavePosition=()=>{
+  if(!isResumeEnabled())return;
+  if(saveTimeout!==undefined)clearTimeout(saveTimeout);
+  saveTimeout=window.setTimeout(()=>{
+    const cur=reader.current();if(!cur)return;
+    const all=handoutElements();
+    const pageEls=all.filter(e=>Number(e.dataset.page)===cur.page);
+    const lineIndex=pageEls.findIndex(e=>e.dataset.passage===cur.id);
+    savePosition(currentFileKey,cur.page,lineIndex<0?0:lineIndex);
+    saveTimeout=undefined;
+  },2000);
+};
+let currentFileKey='';
+  let pendingResume:{fileKey:string;pos:ReadingPosition}|undefined;
+const showResumeDialog=(fileKey:string,pos:ReadingPosition)=>{
+  currentFileKey=fileKey;
+  const desc=q('#resume-desc');const preview=q('#resume-preview');
+  desc.textContent=t('Return to page {page}?','{page}. sayfaya dï¿½nï¿½lï¿½sï¿½n mï¿½?').replace('{page}',String(pos.page));
+  const all=handoutElements();const pageEls=all.filter(e=>Number(e.dataset.page)===pos.page);const cur=pageEls[pos.lineIndex];
+  preview.textContent=cur?(cur.textContent??'').slice(0,80):t('Saved passage','Kaydedilen pasaj');
+  const dlg=q<HTMLDialogElement>('#resume-dialog');
+  dlg.showModal();
+};
+const localizeUi=()=>{localizeStatic();localizeOcrError();setTab(section);renderMarks();updateFindCount();};
+ // Resume dialog wiring
+const resumeDlg=q<HTMLDialogElement>('#resume-dialog');
+q('#resume-resume').onclick=()=>{
+  const dlg=resumeDlg;const pos2=getPosition(currentFileKey);if(pos2){const all2=handoutElements();const pageEls2=all2.filter(e=>Number(e.dataset.page)===pos2.page);const target2=pageEls2[pos2.lineIndex];if(target2)reader.go(target2.dataset.passage!);}
+  dlg.close();
+};
+q('#resume-restart').onclick=()=>{
+  reader.go(host.querySelector<HTMLElement>('[data-passage]')!.dataset.passage!);
+  resumeDlg.close();
+};
+q('#resume-forget').onclick=()=>{
+  if(currentFileKey){forgetPosition(currentFileKey);currentFileKey='';}
+  reader.go(host.querySelector<HTMLElement>('[data-passage]')!.dataset.passage!);
+  resumeDlg.close();
+};
+resumeDlg.addEventListener('close',()=>{currentFileKey='';});
+
+// Accessibility resume checkbox wiring
+const accessResume=root.querySelector<HTMLInputElement>('#access-resume');
+if(accessResume){accessResume.checked=isResumeEnabled();accessResume.onchange=()=>{setResumeEnabled(accessResume.checked);};}
+
+onUiLangChange(localizeUi);
  if(!options.preview)pdfLoad=openPdf('./demo/notes.pdf');
  return dispatch;
 }

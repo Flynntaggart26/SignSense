@@ -13,7 +13,7 @@ export function mountAccess(root:HTMLElement):{shortcuts:()=>boolean} {
  const workspace=root.querySelector<HTMLElement>('.workspace')!;workspace.id='study-workspace';workspace.tabIndex=-1;
  const open=document.createElement('button');open.type='button';root.querySelector('.topbar')!.append(open);
  const dialog=document.createElement('dialog');
- dialog.innerHTML='<h2>Access</h2><label><input id="study-shortcuts" type="checkbox" checked> Study shortcuts</label><label><input id="study-contrast" type="checkbox"> High contrast</label><label>Display style <select id="display-style"><option value="standard">Standard</option><option value="calm">Calm</option></select></label><details class="access-shortcuts"><summary id="access-shortcuts-title"></summary><p id="access-shortcuts-list"></p></details><button type="button" id="access-reset">Restore defaults</button><form method="dialog"><button>Close</button></form>';
+ dialog.innerHTML='<h2>Access</h2><label><input id="study-shortcuts" type="checkbox" checked> Study shortcuts</label><label><input id="study-contrast" type="checkbox"> High contrast</label><label><input id="access-resume" type="checkbox"> Resume where I left off</label><label>Display style <select id="display-style"><option value="standard">Standard</option><option value="calm">Calm</option></select></label><details class="access-shortcuts"><summary id="access-shortcuts-title"></summary><p id="access-shortcuts-list"></p></details><button type="button" id="access-reset">Restore defaults</button><form method="dialog"><button>Close</button></form>';
  const applyAccessLabels=()=>{
   const label=t('Access','Erişim');
   open.textContent=label;
@@ -21,6 +21,8 @@ export function mountAccess(root:HTMLElement):{shortcuts:()=>boolean} {
   dialog.querySelector('h2')!.textContent=label;
   const contrastLabel=dialog.querySelector<HTMLLabelElement>('label:has(#study-contrast)');
   if(contrastLabel&&contrastLabel.lastChild&&contrastLabel.lastChild.nodeType===Node.TEXT_NODE)contrastLabel.lastChild.textContent=' '+t('High contrast','Yüksek kontrast');
+  const resumeLabel=dialog.querySelector<HTMLLabelElement>('label:has(#access-resume)');
+  if(resumeLabel&&resumeLabel.lastChild&&resumeLabel.lastChild.nodeType===Node.TEXT_NODE)resumeLabel.lastChild.textContent=' '+t('Resume where I left off','Kaldığım yerden devam et');
   const displayLabel=dialog.querySelector<HTMLLabelElement>('label:has(#display-style)');
   if(displayLabel&&displayLabel.firstChild&&displayLabel.firstChild.nodeType===Node.TEXT_NODE)displayLabel.firstChild.textContent=t('Display style','Görünüm stili')+' ';
   const options=dialog.querySelector<HTMLSelectElement>('#display-style')!.querySelectorAll('option');
