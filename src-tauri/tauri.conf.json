@@ -27,6 +27,7 @@
   "bundle": {
     "active": true,
     "targets": "msi",
+    "createUpdaterArtifacts": true,
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -37,14 +38,13 @@
   },
   "plugins": {
     "updater": {
-      "active": true,
-      "dialog": false,
       "pubkey": "UPDATE_PUBKEY_PLACEHOLDER",
       "endpoints": [
         "https://github.com/Flynntaggart26/SignSense/releases/latest/download/latest.json"
       ],
-      "timeout": 0,
-      "version": "${CARGO_PKG_VERSION}"
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }

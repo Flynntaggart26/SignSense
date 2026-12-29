@@ -125,6 +125,7 @@ if(controls){
 import {mountDesk} from './desk';
 import {mountStudio} from './studio';
 import {mountOffline} from './offline';
+import {isTauriRuntime,isVersionSkipped,markVersionSkipped,parseUpdateResult} from './updater';
 import {mountA11yManager,getA11y,setA11y} from './a11y/index';
 import {getUiLang,setUiLang,onUiLangChange,t,languageLabel} from './ui/strings';
 import './prism.css';
@@ -132,59 +133,49 @@ import './modern.css';
 import './display.css';
 import './a11y/a11y.css';
 
-const isTauri = (() => {
-  try {
-    return typeof process !== 'undefined' && process.versions?.tauri !== undefined;
-  } catch {
-    return false;
-  }
-})();
+const isTauri = isTauriRuntime();
 
 let updateCheckInterval: number | undefined;
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6 hours
-
-const SKIPPED_VERSION_KEY = 'signsense:skipped_update_version';
-
-function isVersionSkipped(version: string): boolean {
-  try {
-    return localStorage.getItem(SKIPPED_VERSION_KEY) === version;
-  } catch {
-    return false;
-  }
-}
-
-function markVersionSkipped(version: string): void {
-  try {
-    localStorage.setItem(SKIPPED_VERSION_KEY, version);
-  } catch {}
-}
 
 async function checkForUpdate(): Promise<void> {
   if (!isTauri) return;
   try {
     const {invoke} = await import('@tauri-apps/api/core');
     const result: string = await invoke('check_for_update');
-    if (result.startsWith('UPDATE_AVAILABLE|')) {
-      const [, version, body] = result.split('|');
-      if (isVersionSkipped(version)) return;
-      showUpdateDialog(version, body ?? '');
-    }
+    const update = parseUpdateResult(result);
+    if (!update || isVersionSkipped(update.version)) return;
+    showUpdateDialog(update.version, update.body);
   } catch {}
 }
 
-async function downloadAndUpdate(): Promise<void> {
-  if (!isTauri) return;
+async function downloadAndUpdate(): Promise<boolean> {
+  if (!isTauri) return false;
+  const dlg = document.getElementById('update-dialog') as HTMLDialogElement | null;
+  const bodyEl = dlg?.querySelector<HTMLElement>('#update-body') ?? null;
+  const downloadBtn = dlg?.querySelector<HTMLButtonElement>('#update-download') ?? null;
+  if (downloadBtn) {
+    downloadBtn.disabled = true;
+    downloadBtn.textContent = t('Downloading…','İndiriliyor…');
+  }
+  if (bodyEl) {
+    bodyEl.textContent = t(
+      'Downloading and installing the update… The app may restart when it finishes.',
+      'Güncelleme indiriliyor ve kuruluyor… Bitince uygulama yeniden başlayabilir.'
+    );
+  }
   try {
     const {invoke} = await import('@tauri-apps/api/core');
     await invoke('download_and_update');
+    return true;
   } catch (error) {
-    const dlg = document.getElementById('update-dialog') as HTMLDialogElement | null;
-    if (dlg) {
-      const body = dlg.querySelector('#update-body') as HTMLElement;
-      body.textContent = t('Download failed: {0}','İndirme başarısız: {0}').replace('{0}', error instanceof Error ? error.message : String(error));
-      const dlgBtn = dlg.querySelector('#update-download') as HTMLButtonElement;
-      if (dlgBtn) dlgBtn.textContent = t('Retry','Yeniden dene');
+    const message = error instanceof Error ? error.message : String(error);
+    if (bodyEl) bodyEl.textContent = t('Download failed: {0}','İndirme başarısız: {0}').replace('{0}', message);
+    if (downloadBtn) {
+      downloadBtn.disabled = false;
+      downloadBtn.textContent = t('Retry','Yeniden dene');
     }
+    return false;
   }
 }
 
@@ -215,9 +206,10 @@ function showUpdateDialog(version: string, body: string): void {
   const bodyEl = dlg.querySelector('#update-body')!;
   bodyEl.textContent = `${t('New version','Yeni sürüm')} ${version}.\n${body}`;
   const downloadBtn = dlg.querySelector('#update-download') as HTMLButtonElement;
+  downloadBtn.disabled = false;
   downloadBtn.onclick = async () => {
-    await downloadAndUpdate();
-    dlg.close();
+    const installed = await downloadAndUpdate();
+    if (installed) dlg.close();
   };
   const skipBtn = dlg.querySelector('#update-skip') as HTMLButtonElement;
   skipBtn.onclick = () => {
