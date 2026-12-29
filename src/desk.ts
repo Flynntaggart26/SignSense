@@ -75,6 +75,17 @@ export function mountDesk(app:HTMLElement,dispatch:(command:Command)=>void){
        app.querySelector('dialog[open]')||document.hidden||app.dataset.tab==='Lecture')return;
     const reader=q('#reader');
     if(!reader.hidden){
+      if(q<HTMLSelectElement>('#motion-step').value==='page' && reader.querySelectorAll('.pdf-page').length>1){
+        const current=reader.querySelector<HTMLElement>('[aria-current=true]');
+        const page=Number(current?.dataset.page)+(scrollDir==='down'?1:-1);
+        const target=reader.querySelector<HTMLElement>('[data-passage][data-page="'+page+'"]');
+        if(!target)return;
+        target.click();
+        const canvas=reader.querySelector<HTMLElement>('.pdf-page[data-page="'+page+'"]');
+        if(canvas&&canvas.clientHeight)
+          reader.scrollTop+=canvas.getBoundingClientRect().top-reader.getBoundingClientRect().top-10;
+        return;
+      }
       const step=reader.clientHeight*0.25;
       reader.scrollTop+=scrollDir==='down'?step:-step;
     }

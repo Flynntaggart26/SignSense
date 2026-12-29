@@ -201,7 +201,13 @@ export function mountReadingFace(host: HTMLElement, navigate: (direction: Direct
     if (verticalStep) {
       lastCommandAt = now;
       if (practice.checked) status.textContent = 'Practice: scroll ' + verticalStep + '.';
-      else if (scroll) { console.log('SCROLL FIRED:', verticalStep, 'at', frame.at); scroll(verticalStep); }
+      else if (scroll) {
+        scroll(verticalStep);
+        const pageStep = host.querySelector<HTMLSelectElement>('#motion-step')?.value === 'page';
+        status.textContent = pageStep
+          ? (verticalStep === 'down' ? 'Next' : 'Back') + '. Return to center to go back.'
+          : 'Scroll ' + verticalStep + '.';
+      }
       return;
     }
     if (horizontalStep) {
