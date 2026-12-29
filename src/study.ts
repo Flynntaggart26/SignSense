@@ -417,6 +417,11 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
   resumeResume:['Resume','Devam et'],
   resumeRestart:['Start from beginning','Baştan başla'],
   resumeForget:['Forget position','Konumu unut'],
+  updateAvailable:['Update available','Güncelleme mevcut'],
+  newVersion:['New version','Yeni sürüm'],
+  updateDownload:['Download','İndir'],
+  updateSkip:['Skip','Geç'],
+  updateLater:['Later','Daha sonra'],
  };
  const localizeStatic=()=>{
   for(const el of root.querySelectorAll<HTMLElement>('[data-i18n]')){const s=copy[el.dataset.i18n!];if(s)el.textContent=t(s[0],s[1]);}

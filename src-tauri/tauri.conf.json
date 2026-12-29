@@ -34,5 +34,17 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "active": true,
+      "dialog": false,
+      "pubkey": "UPDATE_PUBKEY_PLACEHOLDER",
+      "endpoints": [
+        "https://api.github.com/repos/Flynntaggart26/SignSense/releases/latest"
+      ],
+      "timeout": 0,
+      "version": "${CARGO_PKG_VERSION}"
+    }
   }
 }

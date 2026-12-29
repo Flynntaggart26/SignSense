@@ -131,6 +131,65 @@ import './prism.css';
 import './modern.css';
 import './display.css';
 import './a11y/a11y.css';
+
+declare const __TAURI__: boolean;
+const isTauri = typeof __TAURI__ !== 'undefined' && __TAURI__;
+
+let updateCheckInterval: number | undefined;
+const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6 hours
+
+async function checkForUpdate(): Promise<void> {
+  if (!isTauri) return;
+  try {
+    const {invoke} = await import('@tauri-apps/api/core');
+    const result: string = await invoke('check_for_update');
+    if (result.startsWith('UPDATE_AVAILABLE|')) {
+      const [, version, body] = result.split('|');
+      showUpdateDialog(version, body ?? '');
+    }
+  } catch {}
+}
+
+function showUpdateDialog(version: string, body: string): void {
+  let dlg = document.getElementById('update-dialog') as HTMLDialogElement | null;
+  if (!dlg) {
+    dlg = document.createElement('dialog');
+    dlg.id = 'update-dialog';
+    dlg.innerHTML = `
+      <h2 id="update-title">${t('Update available','Güncelleme mevcut')}</h2>
+      <p id="update-body"></p>
+      <div class="dialog-actions">
+        <button id="update-download">${t('Download','İndir')}</button>
+        <button id="update-skip">${t('Skip','Geç')}</button>
+        <button id="update-later">${t('Later','Daha sonra')}</button>
+      </div>
+    `;
+    const titleEl = dlg.querySelector('#update-title') as HTMLElement;
+    titleEl.textContent = t('Update available','Güncelleme mevcut');
+    const dlEl = dlg.querySelector('#update-download') as HTMLElement;
+    dlEl.textContent = t('Download','İndir');
+    const skEl = dlg.querySelector('#update-skip') as HTMLElement;
+    skEl.textContent = t('Skip','Geç');
+    const ltEl = dlg.querySelector('#update-later') as HTMLElement;
+    ltEl.textContent = t('Later','Daha sonra');
+    app.appendChild(dlg);
+  }
+  const bodyEl = dlg.querySelector('#update-body')!;
+  bodyEl.textContent = `${t('New version','Yeni sürüm')} ${version}.\n${body}`;
+  const downloadBtn = dlg.querySelector('#update-download') as HTMLButtonElement;
+  downloadBtn.onclick = async () => {
+    if (!isTauri) return;
+    const {invoke} = await import('@tauri-apps/api/core');
+    await invoke('check_for_update');
+    dlg.close();
+  };
+  const skipBtn = dlg.querySelector('#update-skip') as HTMLButtonElement;
+  skipBtn.onclick = () => { dlg.close(); };
+  const laterBtn = dlg.querySelector('#update-later') as HTMLButtonElement;
+  laterBtn.onclick = () => { dlg.close(); };
+  dlg.showModal();
+}
+
 const q=<T extends HTMLElement>(s:string)=>app.querySelector<T>(s)!;
 const clickControl=(studySelector:string,graphSelector:string)=>{
   const selector=app.dataset.mode==='GRAPH_MODE'?graphSelector:studySelector;
@@ -359,5 +418,11 @@ window.addEventListener('signsense:a11y-change',()=>{
 mountDesk(app,dispatch);
 mountStudio(app);
 mountOffline(app);
+
+if (isTauri) {
+  checkForUpdate();
+  updateCheckInterval = window.setInterval(checkForUpdate, CHECK_INTERVAL_MS);
+}
+
 export {dispatch,a11y};
 
