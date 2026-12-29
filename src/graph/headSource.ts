@@ -31,7 +31,7 @@ export function createFaceSource(preview?:HTMLVideoElement):HeadSource {
   if(stream)return;
   closed=false;stopping=false;const run=++generation;
   try {
-   const acquired=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'}},audio:false});
+   const acquired=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'},width:{ideal:640},height:{ideal:480}},audio:false});
    if(run!==generation||closed){acquired.getTracks().forEach(track=>track.stop());return}
    stream=acquired;
    const media=preview??document.createElement('video');
@@ -58,13 +58,17 @@ export function createFaceSource(preview?:HTMLVideoElement):HeadSource {
    active.onerror=()=>{if(run===generation)void stop('worker-error')};
    await video.play();
    if(run!==generation||closed||!video)return;
+   let lastFrameMs=0;
+   const FRAME_INTERVAL_MS=100; // ~10 fps: prevents detector backlog on slower devices
    const frame=()=>{
     if(run!==generation||closed||!video||!worker)return;
-    if(!busy&&video.readyState>=2&&video.videoWidth>0){
+    const now=performance.now();
+    if(!busy&&video.readyState>=2&&video.videoWidth>0&&now-lastFrameMs>=FRAME_INTERVAL_MS){
+     lastFrameMs=now;
      busy=true;
      void createImageBitmap(video).then(image=>{
       if(run!==generation||closed||!worker){image.close();busy=false;return}
-      worker.postMessage({type:'frame',image,at:performance.now()},[image]);
+      worker.postMessage({type:'frame',image,at:now},[image]);
      }).catch(()=>{busy=false});
     }
     raf=requestAnimationFrame(frame);

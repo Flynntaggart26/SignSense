@@ -75,6 +75,9 @@ export function mountReadingFace(host: HTMLElement, navigate: (direction: Direct
     const turn = method() === 'tilt' ? ' ' + turnDirections().replace(/\.$/, '') + '.' : '';
     help.textContent = next + ' for ' + (reverse.checked ? 'back' : 'next') + ', ' + back + ' for ' + (reverse.checked ? 'next' : 'back') + '.' + turn + ' Hold for ' + holdSeconds + ' seconds, then return to center. Works with handouts and cards.';
   };
+  const faceLostHint = () => {
+    help.textContent = 'Yüz algılanamıyor. Işığı artırın, kameraya daha yaklaştırın veya yüzünüzün tam olarak görünür olduğundan emin olun.';
+  };
   instructions();
   const verticalValue = (frame: HeadFrame): number | null => {
     const current = method();
@@ -138,6 +141,7 @@ export function mountReadingFace(host: HTMLElement, navigate: (direction: Direct
       ? (practice.checked ? 'Nose tracking ready. Practice only.' : 'Tracking your nose. ' + noseDirections() + ' ' + turnDirections())
       : (practice.checked ? 'Calibrated. Practice only.' : 'Calibrated. Navigation is active.');
   };
+  let faceLostSince = 0;
   source.subscribe((frame: HeadFrame) => {
     if (!running) return;
     if (frame.status) { stop('Camera unavailable. Check camera permission or use the arrow keys.'); return; }
@@ -152,8 +156,12 @@ export function mountReadingFace(host: HTMLElement, navigate: (direction: Direct
     }
     if ((vertical === null && horizontal === null) || performance.now() - frame.at > 350) {
       gates.vertical.step(null, frame.at); gates.horizontal.step(null, frame.at);
-      calibrate.disabled = true; stableV = undefined; stableH = undefined; return;
+      calibrate.disabled = true; stableV = undefined; stableH = undefined;
+      if (!faceLostSince) faceLostSince = frame.at;
+      else if (frame.at - faceLostSince > 2000) faceLostHint();
+      return;
     }
+    faceLostSince = 0;
     last = frame.at;
     if (vertical !== null) { samples.push(vertical); if (samples.length > 10) samples.shift(); }
     if (horizontal !== null) { yawSamples.push(horizontal); if (yawSamples.length > 10) yawSamples.shift(); }

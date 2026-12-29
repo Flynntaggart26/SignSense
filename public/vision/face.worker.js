@@ -18,7 +18,7 @@ scope.onmessage = async (event) => {
         const files = await api.FilesetResolver.forVisionTasks(assetBase.href.replace(/\/+$/, ''));
         detector = await api.FaceLandmarker.createFromOptions(files, {
           baseOptions: { modelAssetPath: new URL('face_landmarker.task', assetBase).href },
-          runningMode: 'VIDEO', numFaces: 2, outputFacialTransformationMatrixes: true,
+          runningMode: 'VIDEO', numFaces: 1, outputFacialTransformationMatrixes: true,
         });
       })();
       await loading;
