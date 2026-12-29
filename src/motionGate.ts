@@ -2,6 +2,7 @@ export type Profile='small'|'standard'|'large';
 export type Hold=300|500|700|1100;
 export type Method='nose'|'tilt'|'gaze';
 type Direction='next'|'back';
+export type ScrollDirection='up'|'down';
 
 export const NOSE_COOLDOWN_MS=1500;
 // How long the user must stay near center to re-arm after a step.
@@ -9,6 +10,8 @@ export const NEUTRAL_DWELL_MS=250;
 // Lifting the nose moves the tracked ratio less than nodding down, so the up
 // (back) direction triggers at a lower threshold than the down direction.
 export const NOSE_UP_EASE=0.6;
+// Minimum time between any two head commands (page step or scroll).
+export const COMMAND_COOLDOWN_MS=500;
 
 const limits={tilt:{small:7,standard:12,large:18},gaze:{small:.06,standard:.09,large:.14},nose:{small:.02,standard:.035,large:.06}};
 const turnLimits={small:8,standard:14,large:22};
@@ -75,4 +78,23 @@ export function makeGate(limit:number,hold:Hold,cooldown=0,upEase=1) {
     return direction;
   }
   return {step,reset(){interrupt();last=-Infinity;armed=true;pausedUntil=-Infinity;lastFired=undefined},cooldownLeft(at:number){return Math.max(0,pausedUntil-at)}};
+}
+
+// Scroll gate: fires immediately when the threshold is crossed (no hold),
+// returns 'up' or 'down'. Only fires on the transition from within threshold
+// to outside it (returning to center re-arms without firing).
+// Enforces COMMAND_COOLDOWN_MS between scrolls.
+export function makeScrollGate(limit:number) {
+  let armed=true, lastFired=-Infinity;
+  function step(delta:number|null,at:number):ScrollDirection|null{
+    if(!Number.isFinite(at))return null;
+    if(at<lastFired+COMMAND_COOLDOWN_MS)return null;
+    if(delta===null||!Number.isFinite(delta)){armed=true;return null;}
+    if(Math.abs(delta)<limit){armed=true;return null;}
+    if(!armed)return null;
+    armed=false;
+    lastFired=at;
+    return delta<0?'down':'up';
+  }
+  return {step,reset:()=>{armed=true;lastFired=-Infinity;},cooldownLeft:(at:number)=>Math.max(0,lastFired+COMMAND_COOLDOWN_MS-at)};
 }

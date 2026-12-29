@@ -1,4 +1,4 @@
-import {makeGate,threshold,horizontalThreshold,NOSE_COOLDOWN_MS,NOSE_UP_EASE,type Profile,type Hold,type Method} from './motionGate';
+import {makeGate,makeScrollGate,threshold,horizontalThreshold,NOSE_COOLDOWN_MS,NOSE_UP_EASE,COMMAND_COOLDOWN_MS,type Profile,type Hold,type Method,type ScrollDirection} from './motionGate';
 import {createFaceSource, type HeadFrame} from './graph/headSource';
 import {t,onUiLangChange} from './ui/strings';
 
@@ -14,7 +14,7 @@ const CALIBRATION_DWELL_MS = 400;
 // axes, so either one can step. Returning to center arms the next step; the
 // nose method also pauses for NOSE_COOLDOWN_MS so the return motion after a
 // step is never mistaken for the opposite direction.
-export function mountReadingFace(host: HTMLElement, navigate: (direction: Direction) => void) {
+export function mountReadingFace(host: HTMLElement, navigate: (direction: Direction) => void, scroll?: (direction: ScrollDirection) => void) {
   host.innerHTML = `
     <video class="motion-preview" muted playsinline autoplay aria-hidden="true" hidden></video>
     <label>Navigation method <select id="motion-method"><option value="nose" selected>Nose & head turn (down / up / left / right)</option><option value="tilt">Head tilt & turn</option><option value="gaze">Eye gaze</option></select></label>
@@ -42,18 +42,17 @@ export function mountReadingFace(host: HTMLElement, navigate: (direction: Direct
   const newGates = () => {
     const current = method();
     const holdMs = Number(hold.value) as Hold;
-    const cooldown = current === 'nose' ? NOSE_COOLDOWN_MS : 0;
-    // Lifting the nose moves the tracked signal less than nodding down, so the
-    // up (back) direction gets an easier threshold on the vertical axis.
-    const verticalEase = current === 'nose' ? NOSE_UP_EASE : 1;
+    // Horizontal (page turns): requires hold. Vertical (scroll): immediate.
+    const pageHold = 1000 as Hold;
     return {
-      vertical: makeGate(threshold(current, profile.value as Profile), holdMs, cooldown, verticalEase),
-      horizontal: makeGate(horizontalThreshold(current, profile.value as Profile), holdMs, cooldown),
+      vertical: makeScrollGate(threshold(current, profile.value as Profile)),
+      horizontal: makeGate(horizontalThreshold(current, profile.value as Profile), pageHold, 0),
     };
   };
   let gates = newGates();
   let running = false, ready = false, generation = 0, cooling = false;
   let center: number | undefined, hCenter: number | undefined, last = -Infinity;
+  let lastCommandAt = -Infinity;
   let stableV: number | undefined, stableH: number | undefined;
   const samples: number[] = [];
   const yawSamples: number[] = [];
@@ -186,19 +185,34 @@ export function mountReadingFace(host: HTMLElement, navigate: (direction: Direct
       status.textContent = 'Tracking again. ' + noseDirections() + ' ' + turnDirections();
     }
     const flip = reverse.checked ? -1 : 1;
+    const now = performance.now();
+    // Global cooldown: no new command within COMMAND_COOLDOWN_MS of the last one.
+    if (now - lastCommandAt < COMMAND_COOLDOWN_MS) {
+      gates.vertical.step(null, frame.at);
+      gates.horizontal.step(null, frame.at);
+      return;
+    }
     const verticalStep = center !== undefined && vertical !== null
       ? gates.vertical.step((vertical - center) * flip, frame.at)
       : gates.vertical.step(null, frame.at);
     const horizontalStep = hCenter !== undefined && horizontal !== null
       ? gates.horizontal.step((horizontal - hCenter) * flip, frame.at)
       : gates.horizontal.step(null, frame.at);
-    const direction: Direction | null = verticalStep ?? horizontalStep;
-    if (!direction) return;
-    if (current === 'nose') cooling = true;
-    if (practice.checked) status.textContent = 'Practice: ' + direction + '. Return to center.';
-    else {
-      navigate(direction);
-      if (current === 'nose') status.textContent = (direction === 'next' ? 'Next' : 'Back') + '. Return to center to go back.';
+    if (verticalStep) {
+      lastCommandAt = now;
+      if (practice.checked) status.textContent = 'Practice: scroll ' + verticalStep + '.';
+      else if (scroll) { console.log('SCROLL FIRED:', verticalStep, 'at', frame.at); scroll(verticalStep); }
+      return;
+    }
+    if (horizontalStep) {
+      lastCommandAt = now;
+      const direction: Direction = horizontalStep;
+      if (practice.checked) status.textContent = 'Practice: ' + direction + '. Return to center.';
+      else {
+        navigate(direction);
+        status.textContent = (direction === 'next' ? 'Next' : 'Back') + '. Return to center to go back.';
+      }
+      return;
     }
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });

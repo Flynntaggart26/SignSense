@@ -70,7 +70,15 @@ export function mountDesk(app:HTMLElement,dispatch:(command:Command)=>void){
      return;
    }
    dispatch(direction);
- });
+  },scrollDir=>{
+    if(app.dataset.mode!=='READING_MODE'||app.dataset.collecting==='true'||
+       app.querySelector('dialog[open]')||document.hidden||app.dataset.tab==='Lecture')return;
+    const reader=q('#reader');
+    if(!reader.hidden){
+      const step=reader.clientHeight*0.25;
+      reader.scrollTop+=scrollDir==='down'?step:-step;
+    }
+  });
  const stopHand=()=>{const stop=q<HTMLButtonElement>('#camera-stop');if(!stop.hidden)stop.click()};
  hand.ontoggle=()=>{if(hand.open){motion.open=false;face.stop()}else if(app.dataset.collecting!=='true')stopHand()};
  motion.ontoggle=()=>{if(motion.open){hand.open=false;stopHand()}else face.stop()};

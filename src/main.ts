@@ -379,6 +379,8 @@ voiceSel.onchange=()=>{
   a11y.tts.selectVoice(selected);
   const voice=a11y.tts.getVoices().find(v=>v.name===selected);
   if(!voice)return;
+  // When a Turkish voice is selected, switch UI to Turkish; English voice → English.
+  if(voice.lang.startsWith('tr'))setUiLang('tr');else if(voice.lang.startsWith('en'))setUiLang('en');
   if(voice.kind==='neural'){
     if(voice.ready){a11yStatus.textContent=t(`${voice.label} selected (neural voice).`,`${voice.label} seçildi (nöral ses).`);}
     else{
@@ -404,10 +406,18 @@ a11yPanel.querySelector<HTMLButtonElement>('#a11y-pause')!.onclick=()=>{a11y.tts
 a11yPanel.querySelector<HTMLButtonElement>('#a11y-resume')!.onclick=()=>{a11y.tts.resume();a11yStatus.textContent=t('Reading resumed.','Okuma sürdürülüyor.');};
 a11yPanel.querySelector<HTMLButtonElement>('#a11y-stop')!.onclick=()=>{a11y.tts.stop();a11y.pdf.stop();a11yStatus.textContent=t('Reading stopped.','Okuma durduruldu.');};
 a11yUiLang.onchange=()=>{
-  setUiLang(a11yUiLang.value==='tr'?'tr':'en');
+  const nextLang=a11yUiLang.value==='tr'?'tr':'en';
+  setUiLang(nextLang);
   applyUiLabels();
   refreshVoices();
-  a11yStatus.textContent=t('Interface language set to English.','Arayüz dili Türkçe olarak ayarlandı.');
+  // When UI language changes, pick a matching voice (Turkish → Fahrettin, English → Bryce).
+  const voices=a11y.tts.getVoices();
+  const match=voices.find(v=>v.lang.startsWith(nextLang)&&v.kind==='neural');
+  if(match){
+    voiceSel.value=match.name;
+    a11y.tts.selectVoice(match.name);
+  }
+  a11yStatus.textContent=nextLang==='tr'?t('Interface language set to Turkish.','Arayüz dili Türkçe olarak ayarlandı.'):t('Interface language set to English.','Arayüz dili İngilizce olarak ayarlandı.');
 };
 onUiLangChange(()=>{applyUiLabels();refreshVoices();document.documentElement.lang=getUiLang();});
 window.addEventListener('signsense:a11y-change',()=>{
