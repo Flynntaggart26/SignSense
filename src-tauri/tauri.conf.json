@@ -41,7 +41,7 @@
       "dialog": false,
       "pubkey": "UPDATE_PUBKEY_PLACEHOLDER",
       "endpoints": [
-        "https://api.github.com/repos/Flynntaggart26/SignSense/releases/latest"
+        "https://github.com/Flynntaggart26/SignSense/releases/latest/download/latest.json"
       ],
       "timeout": 0,
       "version": "${CARGO_PKG_VERSION}"

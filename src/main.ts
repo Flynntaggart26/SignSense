@@ -132,11 +132,32 @@ import './modern.css';
 import './display.css';
 import './a11y/a11y.css';
 
-declare const __TAURI__: boolean;
-const isTauri = typeof __TAURI__ !== 'undefined' && __TAURI__;
+const isTauri = (() => {
+  try {
+    return typeof process !== 'undefined' && process.versions?.tauri !== undefined;
+  } catch {
+    return false;
+  }
+})();
 
 let updateCheckInterval: number | undefined;
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6 hours
+
+const SKIPPED_VERSION_KEY = 'signsense:skipped_update_version';
+
+function isVersionSkipped(version: string): boolean {
+  try {
+    return localStorage.getItem(SKIPPED_VERSION_KEY) === version;
+  } catch {
+    return false;
+  }
+}
+
+function markVersionSkipped(version: string): void {
+  try {
+    localStorage.setItem(SKIPPED_VERSION_KEY, version);
+  } catch {}
+}
 
 async function checkForUpdate(): Promise<void> {
   if (!isTauri) return;
@@ -145,9 +166,26 @@ async function checkForUpdate(): Promise<void> {
     const result: string = await invoke('check_for_update');
     if (result.startsWith('UPDATE_AVAILABLE|')) {
       const [, version, body] = result.split('|');
+      if (isVersionSkipped(version)) return;
       showUpdateDialog(version, body ?? '');
     }
   } catch {}
+}
+
+async function downloadAndUpdate(): Promise<void> {
+  if (!isTauri) return;
+  try {
+    const {invoke} = await import('@tauri-apps/api/core');
+    await invoke('download_and_update');
+  } catch (error) {
+    const dlg = document.getElementById('update-dialog') as HTMLDialogElement | null;
+    if (dlg) {
+      const body = dlg.querySelector('#update-body') as HTMLElement;
+      body.textContent = t('Download failed: {0}','İndirme başarısız: {0}').replace('{0}', error instanceof Error ? error.message : String(error));
+      const dlgBtn = dlg.querySelector('#update-download') as HTMLButtonElement;
+      if (dlgBtn) dlgBtn.textContent = t('Retry','Yeniden dene');
+    }
+  }
 }
 
 function showUpdateDialog(version: string, body: string): void {
@@ -160,7 +198,7 @@ function showUpdateDialog(version: string, body: string): void {
       <p id="update-body"></p>
       <div class="dialog-actions">
         <button id="update-download">${t('Download','İndir')}</button>
-        <button id="update-skip">${t('Skip','Geç')}</button>
+        <button id="update-skip">${t('Skip this version','Bu sürümü atla')}</button>
         <button id="update-later">${t('Later','Daha sonra')}</button>
       </div>
     `;
@@ -169,7 +207,7 @@ function showUpdateDialog(version: string, body: string): void {
     const dlEl = dlg.querySelector('#update-download') as HTMLElement;
     dlEl.textContent = t('Download','İndir');
     const skEl = dlg.querySelector('#update-skip') as HTMLElement;
-    skEl.textContent = t('Skip','Geç');
+    skEl.textContent = t('Skip this version','Bu sürümü atla');
     const ltEl = dlg.querySelector('#update-later') as HTMLElement;
     ltEl.textContent = t('Later','Daha sonra');
     app.appendChild(dlg);
@@ -178,13 +216,14 @@ function showUpdateDialog(version: string, body: string): void {
   bodyEl.textContent = `${t('New version','Yeni sürüm')} ${version}.\n${body}`;
   const downloadBtn = dlg.querySelector('#update-download') as HTMLButtonElement;
   downloadBtn.onclick = async () => {
-    if (!isTauri) return;
-    const {invoke} = await import('@tauri-apps/api/core');
-    await invoke('check_for_update');
+    await downloadAndUpdate();
     dlg.close();
   };
   const skipBtn = dlg.querySelector('#update-skip') as HTMLButtonElement;
-  skipBtn.onclick = () => { dlg.close(); };
+  skipBtn.onclick = () => {
+    markVersionSkipped(version);
+    dlg.close();
+  };
   const laterBtn = dlg.querySelector('#update-later') as HTMLButtonElement;
   laterBtn.onclick = () => { dlg.close(); };
   dlg.showModal();
