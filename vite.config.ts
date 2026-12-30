@@ -5,6 +5,6 @@ export default defineConfig({
   worker:{format:'es'},
   // Pre-bundle the on-demand OCR/STT libraries so the first click never makes
   // Vite discover a new dependency and force a page reload.
-  optimizeDeps:{include:['@huggingface/transformers','tesseract.js']},
+  optimizeDeps:{include:['@huggingface/transformers','onnxruntime-web/wasm','tesseract.js']},
   server:{watch:{ignored:['**/.git/**','**/node_modules/**','**/dist/**','**/artifacts/**','**/.superpowers/**','**/.venv/**','**/.venv-sound/**','**/test-results/**','**/playwright-report/**']}}
 });
