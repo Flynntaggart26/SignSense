@@ -10,11 +10,11 @@ const modelDir=new URL('whisper-tiny/',target);
 await mkdir(new URL('onnx/',modelDir),{recursive:true});
 
 const wasm=[
-  'ort-wasm-simd-threaded.jsep.wasm',
-  'ort-wasm-simd-threaded.jsep.mjs',
+  ['node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.mjs','ort-wasm-simd-threaded.asyncify.mjs'],
+  ['node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.wasm','ort-wasm-simd-threaded.asyncify.wasm'],
 ];
-for(const file of wasm){
-  await cp(new URL(`node_modules/@huggingface/transformers/dist/${file}`,root),new URL(file,target));
+for(const [source,file] of wasm){
+  await cp(new URL(source,root),new URL(file,target));
 }
 
 const base='https://huggingface.co/Xenova/whisper-tiny/resolve/main/';
@@ -58,7 +58,7 @@ Whisper tiny (multilingual) ONNX conversion: Xenova/whisper-tiny
 Source: https://huggingface.co/Xenova/whisper-tiny
 Model: OpenAI Whisper (MIT license), converted to ONNX by Xenova.
 
-onnxruntime-web WASM files are copied from @huggingface/transformers 3.8.1 (Apache-2.0).
+onnxruntime-web WASM files are copied from onnxruntime-web 1.31.1 (MIT License, Microsoft).
 
 ${hashes.join('\n')}
 `);

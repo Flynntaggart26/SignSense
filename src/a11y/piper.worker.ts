@@ -132,12 +132,7 @@ const configureOrt=async()=>{
   ort.env.wasm.numThreads=1;
   ort.env.wasm.simd=true;
   (ort.env.wasm as any).proxy=false;
-  (ort.env.wasm as any).wasmPaths={
-    'ort-wasm-simd.wasm':new URL('ort-wasm-simd.wasm',base).href,
-    'ort-wasm.wasm':new URL('ort-wasm.wasm',base).href,
-    'ort-wasm-threaded.wasm':new URL('ort-wasm-simd-threaded.wasm',base).href,
-    'ort-wasm-simd-threaded.wasm':new URL('ort-wasm-simd-threaded.wasm',base).href,
-  };
+  (ort.env.wasm as any).wasmPaths=base;
   ortConfigured=true;
 };
 

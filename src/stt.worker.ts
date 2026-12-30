@@ -19,13 +19,19 @@ let transcriber: any = undefined;
 let configuredBase = '';
 
 const configure = (baseUrl: string): void => {
-  const root = new URL('stt/', baseUrl).href;
+  const sttUrl = new URL('stt/', baseUrl);
+  const root = sttUrl.href;
   env.allowLocalModels = true;
   env.allowRemoteModels = false;
-  env.localModelPath = root;
+  // transformers.js only checks local files when localModelPath is a path,
+  // not an absolute http URL, so pass the root-relative pathname here.
+  env.localModelPath = sttUrl.pathname;
   const wasm = (env.backends.onnx as any)?.wasm;
   if (wasm) {
-    wasm.wasmPaths = root;
+    wasm.wasmPaths = {
+      mjs: new URL('ort-wasm-simd-threaded.asyncify.mjs', root).href,
+      wasm: new URL('ort-wasm-simd-threaded.asyncify.wasm', root).href,
+    };
     wasm.numThreads = 1;
     wasm.proxy = false;
   }

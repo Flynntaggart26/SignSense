@@ -6,9 +6,8 @@ const target=new URL('public/tts/',root);
 await mkdir(new URL('voices/',target),{recursive:true});
 
 const copies=[
-  ['node_modules/onnxruntime-web/dist/ort-wasm-simd.wasm','ort-wasm-simd.wasm'],
+  ['node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs','ort-wasm-simd-threaded.mjs'],
   ['node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm','ort-wasm-simd-threaded.wasm'],
-  ['node_modules/onnxruntime-web/dist/ort-wasm.wasm','ort-wasm.wasm'],
   ['node_modules/@diffusionstudio/piper-wasm/build/piper_phonemize.wasm','piper_phonemize.wasm'],
   ['node_modules/@diffusionstudio/piper-wasm/build/piper_phonemize.data','piper_phonemize.data'],
 ];
@@ -76,7 +75,7 @@ await writeFile(new URL('NOTICE.md',target),`# Local neural voices
 
 The files in this directory provide optional on-device neural speech synthesis (Piper).
 
-- \`ort-wasm-simd.wasm\`, \`ort-wasm-simd-threaded.wasm\` and \`ort-wasm.wasm\` are copied from onnxruntime-web 1.18.0 (MIT License, Microsoft).
+- \`ort-wasm-simd-threaded.mjs\` and \`ort-wasm-simd-threaded.wasm\` are copied from onnxruntime-web 1.31.1 (MIT License, Microsoft).
 - \`piper_phonemize.wasm\`, \`piper_phonemize.data\` and \`piper_phonemize.js\` are copied from @diffusionstudio/piper-wasm 1.0.0 (MIT License), a WebAssembly build of Rhasspy Piper.
 - \`voices/tr_TR-fahrettin-medium.onnx\` and its config are from https://huggingface.co/diffusionstudio/piper-voices (voice: fahrettin, CC0 dataset from NabuCasa/voice-datasets; trained by the Piper community).
 - Additional voices are downloaded on first use from https://huggingface.co/diffusionstudio/piper-voices and cached in the browser:
