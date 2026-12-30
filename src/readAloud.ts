@@ -11,7 +11,9 @@ export function mountReadAloud(app: HTMLElement) {
   open.innerHTML='<svg aria-hidden="true" class="desk-icon" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg><span id="read-aloud-label">Read aloud</span>';
   open.setAttribute('aria-expanded','false');
   open.setAttribute('aria-controls','narration');
-  app.querySelector('.workspace-tools')!.prepend(open);
+  // New design: use summary-actions or sidebar as fallback
+  const tools = app.querySelector('.summary-actions') ?? app.querySelector('.sidebar') ?? app.querySelector('.workspace-tools') ?? app.querySelector('.actions');
+  if (tools) tools.prepend(open); else reader.before(open);
   const panel=document.createElement('section');
   panel.id='narration';panel.hidden=true;panel.setAttribute('aria-label','Read aloud');
   panel.innerHTML=`

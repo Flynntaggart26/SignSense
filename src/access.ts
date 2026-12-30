@@ -10,8 +10,11 @@ export function shortcutEligible(e:KeyboardEvent,enabled:boolean):boolean {
 }
 export function mountAccess(root:HTMLElement):{shortcuts:()=>boolean} {
  const skip=document.createElement('a');skip.href='#study-workspace';skip.className='skip-link';skip.textContent='Skip to study workspace';root.prepend(skip);
- const workspace=root.querySelector<HTMLElement>('.workspace')!;workspace.id='study-workspace';workspace.tabIndex=-1;
- const open=document.createElement('button');open.type='button';root.querySelector('.topbar')!.append(open);
+ const workspace=root.querySelector<HTMLElement>('.workspace') ?? root.querySelector<HTMLElement>('.content-left') ?? root.querySelector<HTMLElement>('.main-content') ?? root.querySelector<HTMLElement>('.app-shell');
+ if(workspace){workspace.id='study-workspace';workspace.tabIndex=-1;}
+ const open=document.createElement('button');open.type='button';open.className='access-open';open.setAttribute('aria-label', t('Access','Erişim'));
+  const topbar = root.querySelector('.nav-desktop') ?? root.querySelector('.actions') ?? root.querySelector('.topbar') ?? root.querySelector('.app-shell');
+  if (topbar) topbar.append(open); else root.append(open);
  const dialog=document.createElement('dialog');
  dialog.innerHTML='<h2>Access</h2><label><input id="study-shortcuts" type="checkbox" checked> Study shortcuts</label><label><input id="study-contrast" type="checkbox"> High contrast</label><label><input id="access-resume" type="checkbox"> Resume where I left off</label><label>Display style <select id="display-style"><option value="standard">Standard</option><option value="calm">Calm</option></select></label><details class="access-shortcuts"><summary id="access-shortcuts-title"></summary><p id="access-shortcuts-list"></p></details><button type="button" id="access-reset">Restore defaults</button><form method="dialog"><button>Close</button></form>';
  const applyAccessLabels=()=>{

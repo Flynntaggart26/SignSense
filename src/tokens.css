@@ -304,5 +304,22 @@ dialog p { font-size: 13px; line-height: 1.5; color: var(--card-muted); }
   .desk-nav button { font-size: 12px; }
 }
 
+/* === kbd (keyboard shortcut hints) === */
+kbd {
+  display: inline-block;
+  padding: 2px 4px;
+  font: 600 9px/1.1 var(--font-sans);
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 3px;
+  color: var(--card-muted);
+  white-space: nowrap;
+}
+button kbd {
+  display: inline-block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+
 /* === Utility === */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

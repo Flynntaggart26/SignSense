@@ -7,16 +7,14 @@ import {mountDesk} from './desk';
 import {mountStudio} from './studio';
 import {mountOffline} from './offline';
 import {initUpdater} from './updateUi';
-import {mountA11yUi} from './a11yPanel';
 
 const app=document.querySelector<HTMLElement>('#app')!;
 const dispatch:(command:Command)=>void=mountStudy(app);
 const {mode}=mountGraphMode(app);
 mountCameraPanel(dispatch,mode);
-const a11y=mountA11yUi(app);
 mountDesk(app,dispatch);
 mountStudio(app);
 mountOffline(app);
 initUpdater(app);
 
-export {dispatch,a11y};
+export {dispatch};

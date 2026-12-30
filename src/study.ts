@@ -6,6 +6,7 @@ import {mountCards,fromPassage} from './cards';
 import {mountLecture} from './lecture';
 import {mountSwitch} from './switch';
 import {mountDesk} from './desk';
+import {mountA11yUi} from './a11yPanel';
 import {getA11y} from './a11y/index';
 import {createSnapshot,parseSnapshot,downloadSnapshot,snapshotFilename,currentGraphSnapshot,applyGraphSnapshot,SNAPSHOT_MAX_BYTES,type SnapshotTab} from './snapshot';
 import {getUiLang,setUiLang,t,onUiLangChange} from './ui/strings';
@@ -103,7 +104,7 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
     </aside>
   </div>
 </main>
-<div class="actions" aria-label="Workspace actions" data-i18n-aria="workspaceActions" style="display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:10px 16px;border-top:1px solid #e6e0d4;background:#fffdf8;min-height:64px"><button id="back" type="button" style="min-height:38px;padding:0 12px;border:1px solid #d8d5ca;border-radius:7px;background:#fffdf8;color:#4d574e;font-size:11px;cursor:pointer"><span aria-hidden="true">←</span> <span data-i18n="back">Back</span> <kbd aria-hidden="true" style="margin-left:3px;padding:2px 4px;border:1px solid #d8d4c9;border-radius:3px;color:#827d70;font:600 9px/1.1 var(--font-sans)">↑</kbd></button><button id="mark" type="button" style="min-height:38px;padding:0 12px;border:1px solid #d8d5ca;border-radius:7px;background:#fffdf8;color:#4d574e;font-size:11px;cursor:pointer"><span aria-hidden="true">✳</span> <span data-i18n="highlightPassage">Highlight passage</span> <kbd aria-hidden="true" style="margin-left:3px;padding:2px 4px;border:1px solid #d8d4c9;border-radius:3px;color:#827d70;font:600 9px/1.1 var(--font-sans)">H</kbd></button><button id="flip" type="button" hidden style="min-height:38px;padding:0 12px;border:1px solid #d8d5ca;border-radius:7px;background:#fffdf8;color:#4d574e;font-size:11px;cursor:pointer">Flip <kbd aria-hidden="true">F</kbd></button><button id="next" type="button" style="min-height:38px;padding:0 12px;border:1px solid #d8d5ca;border-radius:7px;background:#fffdf8;color:#4d574e;font-size:11px;cursor:pointer"><span data-i18n="next">Next</span> <span aria-hidden="true">→</span> <kbd aria-hidden="true" style="margin-left:3px;padding:2px 4px;border:1px solid #d8d4c9;border-radius:3px;color:#827d70;font:600 9px/1.1 var(--font-sans)">↓</kbd></button></div>
+<div class="actions" aria-label="Workspace actions" data-i18n-aria="workspaceActions" style="display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:10px 16px;border-top:1px solid #e6e0d4;background:#fffdf8;min-height:64px"><button id="back" type="button" style="min-height:38px;padding:0 12px;border:1px solid #d8d5ca;border-radius:7px;background:#fffdf8;color:#4d574e;font-size:11px;cursor:pointer"><span aria-hidden="true">←</span> <span data-i18n="back">Back</span> <kbd aria-hidden="true" style="margin-left:3px;padding:2px 4px;border:1px solid #d8d4c9;border-radius:3px;color:#827d70;font:600 9px/1.1 var(--font-sans)">↑</kbd></button><button id="mark" type="button" style="min-height:38px;padding:0 12px;border:1px solid #d8d5ca;border-radius:7px;background:#fffdf8;color:#4d574e;font-size:11px;cursor:pointer"><span aria-hidden="true">✳</span> <span data-i18n="highlightPassage">Highlight passage</span> <kbd aria-hidden="true" style="margin-left:3px;padding:2px 4px;border:1px solid #d8d4c9;border-radius:3px;color:#827d70;font:600 9px/1.1 var(--font-sans)">H</kbd></button><button id="flip" type="button" hidden style="min-height:38px;padding:0 12px;border:1px solid #d8d5ca;border-radius:7px;background:#fffdf8;color:#4d574e;font-size:11px;cursor:pointer">Flip <kbd aria-hidden="true" style="margin-left:3px;padding:2px 4px;border:1px solid #d8d4c9;border-radius:3px;color:#827d70;font:600 9px/1.1 var(--font-sans)">F</kbd></button><button id="next" type="button" style="min-height:38px;padding:0 12px;border:1px solid #d8d5ca;border-radius:7px;background:#fffdf8;color:#4d574e;font-size:11px;cursor:pointer"><span data-i18n="next">Next</span> <span aria-hidden="true">→</span> <kbd aria-hidden="true" style="margin-left:3px;padding:2px 4px;border:1px solid #d8d4c9;border-radius:3px;color:#827d70;font:600 9px/1.1 var(--font-sans)">↓</kbd></button></div>
 <p id="demo-state" class="demo-state" role="status" hidden data-i18n="demoState" style="margin:0;padding:8px 16px;border-bottom:1px solid #d9dfd1;background:#edf0e6;color:#4d6252;font-size:10px;line-height:1.4">Demo is simulated; it never uses the camera.</p>
 </div>`;
 
@@ -163,8 +164,21 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
     for (const button of root.querySelectorAll<HTMLButtonElement>('.actions #flip,.actions #next,.actions #back')) {
       button.disabled = tab === 'Cards' && deck.isEmpty();
     }
-    q<HTMLButtonElement>('.actions #flip').innerHTML = tab === 'Lecture' ? t('Play / pause <kbd>F</kbd>','Oynat / duraklat <kbd>F</kbd>') : t('Flip <kbd>F</kbd>','Çevir <kbd>F</kbd>');
+    const kbdStyle = 'margin-left:3px;padding:2px 4px;border:1px solid #d8d4c9;border-radius:3px;color:#827d70;font:600 9px/1.1 var(--font-sans)';
+    const flipBtn = q<HTMLButtonElement>('.actions #flip');
+    flipBtn.innerHTML = tab === 'Lecture' 
+      ? t('Play / pause <kbd aria-hidden="true" style="'+kbdStyle+'">F</kbd>','Oynat / duraklat <kbd aria-hidden="true" style="'+kbdStyle+'">F</kbd>')
+      : t('Flip <kbd aria-hidden="true" style="'+kbdStyle+'">F</kbd>','Çevir <kbd aria-hidden="true" style="'+kbdStyle+'">F</kbd>');
   };
+
+  const updateFlipButton = () => {
+    const kbdStyle = 'margin-left:3px;padding:2px 4px;border:1px solid #d8d4c9;border-radius:3px;color:#827d70;font:600 9px/1.1 var(--font-sans)';
+    const flipBtn = q<HTMLButtonElement>('.actions #flip');
+    flipBtn.innerHTML = section === 'Lecture' 
+      ? t('Play / pause <kbd aria-hidden="true" style="'+kbdStyle+'">F</kbd>','Oynat / duraklat <kbd aria-hidden="true" style="'+kbdStyle+'">F</kbd>')
+      : t('Flip <kbd aria-hidden="true" style="'+kbdStyle+'">F</kbd>','Çevir <kbd aria-hidden="true" style="'+kbdStyle+'">F</kbd>');
+  };
+  onUiLangChange(updateFlipButton);
 
   navItems.forEach(btn => {
     const tab = btn.dataset.tab!;
@@ -429,12 +443,13 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
   for (const id of ['back','next','flip','mark']) q(id.startsWith('#')?id:'#'+id).dataset.action = id;
 
   if (!options.preview) document.addEventListener('keydown', e => {
-    const enabled = access.shortcuts() && root.dataset.collecting !== 'true' && !q('#demo-start').hidden;
+    const demoStart = root.querySelector<HTMLButtonElement>('#demo-start');
+    const enabled = access.shortcuts() && root.dataset.collecting !== 'true' && (!demoStart || !demoStart.hidden);
     if (e.key === 'm' && shortcutEligible(e, enabled)) { e.preventDefault(); root.dispatchEvent(new CustomEvent('graph-toggle')); return; }
     if (root.dataset.mode === 'GRAPH_MODE') return;
     const command = shortcut(e, enabled);
     if (!command) return;
-    if (command === 'demo') { const button = q<HTMLButtonElement>('#demo-start'); if (!button.disabled && button.getClientRects().length) { e.preventDefault(); button.click(); } return; }
+    if (command === 'demo' && demoStart && !demoStart.disabled && demoStart.getClientRects().length) { e.preventDefault(); demoStart.click(); return; }
     const action = available(root).find(a => a.id === command); if (action) { e.preventDefault(); action.run(); }
   }, options.signal ? { signal: options.signal } : undefined);
 
@@ -538,9 +553,14 @@ export function mountStudy(root:HTMLElement,options:{preview?:boolean,signal?:Ab
   applyCopy();
   onUiLangChange(applyCopy);
 
+  console.log('[study] calling mountA11yUi with root:', root, 'root.querySelector(.sidebar):', root.querySelector('.sidebar'));
+  const a11y = mountA11yUi(root);
   const videoEl = q<HTMLVideoElement>('video.lesson');
   const lecture = mountLecture(videoEl, q('#lecture'));
   mountDesk(root, dispatch);
+
+  // Load demo PDF on initial mount
+  openPdf('./demo/notes.pdf');
 
   const resetsFn = async () => {
     setTab('PDF');

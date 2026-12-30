@@ -37,6 +37,11 @@ test('production app shell, manifest and handout load offline through the servic
   expect(ready.state).toBe('activated');
   await page.reload();
   await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);
+  // Wait for PDF to load
+  await page.waitForFunction(()=>{
+    const reader = document.querySelector('#reader');
+    return reader && (reader.querySelector('.pdf-page[data-rendered=true]') || reader.querySelector('.text-lines p'));
+  }, {}, {timeout: 20000});
   await expect(page.locator('#reader .pdf-page[data-rendered=true]').first()).toBeVisible({timeout:20000});
   const caches=await page.evaluate(async()=>{
     const names=await caches.keys();

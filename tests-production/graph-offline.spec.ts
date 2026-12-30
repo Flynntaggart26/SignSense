@@ -69,6 +69,11 @@ test('production graph examples stay local and lazy graph tools work offline',as
   await context.setOffline(true);
   await page.reload();
   await page.getByRole('button',{name:'Access',exact:true}).waitFor({timeout:20000});
+  // Wait for PDF to load
+  await page.waitForFunction(()=>{
+    const reader = document.querySelector('#reader');
+    return reader && (reader.querySelector('.pdf-page[data-rendered=true]') || reader.querySelector('.text-lines p'));
+  }, {}, {timeout: 20000});
   await expect(page.locator('#reader .pdf-page[data-rendered=true]').first()).toBeVisible({timeout:20000});
   await page.getByRole('button',{name:'Graph exploration'}).click();
   await expect(page.locator('#app')).toHaveAttribute('data-mode','GRAPH_MODE');
