@@ -134,6 +134,8 @@ export function mountDesk(app:HTMLElement,dispatch:(command:Command)=>void){
  q('.sidebar-section').after(shortcuts);
  const note=q('.passage-tools > p');q('.sidebar-note').replaceChildren(note);
  q('.workspace-title .eyebrow').remove();
+ // The graph panel is loaded on demand, so arrange its layout once it mounts.
+ const decorateGraph=()=>{
  // Keep the plot and its playback controls together even on small displays.
  const heading=document.createElement('div');
  heading.className='plot-heading';
@@ -163,6 +165,9 @@ export function mountDesk(app:HTMLElement,dispatch:(command:Command)=>void){
  };
  localizeSession();onUiLangChange(localizeSession);
  q('#graph-panel').append(graphRight);
+ };
+ if(app.querySelector('#graph-title'))decorateGraph();
+ else app.addEventListener('graph-mounted',decorateGraph,{once:true});
  q('#motion-body').insertAdjacentHTML('afterbegin','<div class="motion-heading"><strong>Nose, face &amp; eye navigation</strong><span>Video stays on this device</span></div>');
  q('.camera-icon').replaceChildren(icon('hand'));
  const motionHeading=q('.motion-heading');

@@ -1,7 +1,7 @@
 import { equationBody } from './voiceMath';
 import {mountOverview} from './overviewPanel';
 import { createAnalyzer } from './analyze';
-import { sample } from './mathAnalyzer';
+import { sample } from './sample';
 import { draw } from './canvas';
 import { createEngine, tone } from './sonificationEngine';
 import { cueGate } from './cues';
@@ -11,7 +11,6 @@ import { createFaceSource } from './headSource';
 import { createHeadFilter } from './headFilter';
 import { parseCSV } from './csv';
 import type { Bounds, Curve, Plot, Point, Source, XY } from './types';
-import './graph.css';
 import {mountGraphVoice} from './graphVoice';
 import {getA11y} from '../a11y/index';
 import {t,getUiLang,onUiLangChange} from '../ui/strings';
@@ -25,6 +24,9 @@ export function mountGraph(host: HTMLElement): {
     leave: () => void;
     move: (x: number, source: Input) => void;
 } {
+    // Mode switching may already have moved the single-switch panel into the
+    // placeholder graph panel; keep it when the lazy panel fills in its markup.
+    const switchPanel = host.querySelector('.switch-panel');
     host.innerHTML = `
       <h2 id="graph-title" tabindex="-1">Graph exploration</h2>
       <nav class="graph-switch-menus" aria-label="Graph switch menus">
@@ -76,6 +78,7 @@ export function mountGraph(host: HTMLElement): {
       <ol id="graph-points"></ol>
       <p id="graph-points-empty" class="graph-empty" hidden>No critical points to jump to.</p>
       <p id="graph-live" class="graph-sr" aria-live="polite"></p>`;
+    if (switchPanel) host.prepend(switchPanel);
     const audio = document.createElement('fieldset');
     audio.className = 'graph-audio';
     audio.innerHTML = `

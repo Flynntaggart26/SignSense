@@ -1,4 +1,4 @@
-import { sample } from './mathAnalyzer';
+import { sample } from './sample';
 import type { Plot } from './types';
 import './valueTable.css';
 

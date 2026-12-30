@@ -7,18 +7,12 @@ import {canRunLive,dispatchLive,predict,type Model} from './predict';
 import {replay} from './replay';
 import {openTour} from './tour';
 import './style.css';
-import {installMode} from './graph/mode';
-import {mountGraph} from './graph/GraphModePanel';
+import './graph/graph.css';
+import {mountGraphMode} from './graph/graphModeController';
 
 const dispatch:(command:Command)=>void=mountStudy(document.querySelector<HTMLElement>('#app')!);
 const app=document.querySelector<HTMLElement>('#app')!;
-const mode=installMode(app);
-const graphPanel=app.querySelector<HTMLElement>('#graph-panel')!;
-const graph=mountGraph(graphPanel);
-let wasGraph=false;
-const syncGraph=()=>{const active=mode.get()==='GRAPH_MODE';if(active&&!wasGraph)graph.enter();if(!active&&wasGraph)graph.leave();wasGraph=active};
-app.addEventListener('click',()=>queueMicrotask(syncGraph));
-app.addEventListener('graph-toggle',()=>{mode.set(mode.get()==='READING_MODE'?'GRAPH_MODE':'READING_MODE');syncGraph()});
+const {mode}=mountGraphMode(app);
 const controls=document.querySelector<HTMLElement>('#assist-controls');
 if(controls){
  const panel=document.createElement('section');panel.className='camera-panel';

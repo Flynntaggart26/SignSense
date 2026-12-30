@@ -1,8 +1,9 @@
 import {createHash} from 'node:crypto';
 import {readdir,readFile,writeFile} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
-import {join,relative,resolve,sep} from 'node:path';
+import {join,resolve,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {isUnusedRuntimeAsset} from './trim-assets.mjs';
 
 // Only the app shell and small bundled demo files are precached. Large on-demand
 // models (tts/, vision/, ocr/, stt/) stay network/cache managed by their own features.
@@ -27,7 +28,7 @@ export async function collectPrecache(distDir){
     for(const file of await walk(distDir,dir)){
       // The speech worker loads its wasm from stt/ via ORT wasmPaths; the
       // hashed copy Vite emits is unused and must not bloat the precache.
-      if(/^assets\/ort-wasm-.*\.wasm$/.test(file.split(sep).join('/')))continue;
+      if(isUnusedRuntimeAsset(file.split(sep).join('/')))continue;
       files.push(file);
     }
   }

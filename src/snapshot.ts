@@ -210,18 +210,24 @@ export type GraphBridge={
   set:(state:GraphSnapshot)=>Promise<void>|void;
 };
 let graphBridge:GraphBridge|undefined;
+let pendingGraphSnapshot:GraphSnapshot|null=null;
 
 export function registerGraphBridge(bridge:GraphBridge):()=>void{
   graphBridge=bridge;
+  if(pendingGraphSnapshot){
+    const pending=pendingGraphSnapshot;pendingGraphSnapshot=null;
+    void Promise.resolve().then(()=>bridge.set(pending)).catch(()=>{});
+  }
   return ()=>{if(graphBridge===bridge)graphBridge=undefined;};
 }
 
 export function currentGraphSnapshot():GraphSnapshot|null{
-  try{return graphBridge?.get()??null;}catch{return null;}
+  try{return graphBridge?.get()??pendingGraphSnapshot;}catch{return null;}
 }
 
 export async function applyGraphSnapshot(state:GraphSnapshot|null):Promise<boolean>{
-  if(!state||!graphBridge)return false;
+  if(!state)return false;
+  if(!graphBridge){pendingGraphSnapshot=state;return true;}
   await graphBridge.set(state);
   return true;
 }

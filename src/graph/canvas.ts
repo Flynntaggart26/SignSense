@@ -1,5 +1,5 @@
 import type {Curve,Plot} from './types';
-import {sample} from './mathAnalyzer';
+import {sample} from './sample';
 
 const number=(value:number)=>Number(value.toPrecision(3)).toString();
 

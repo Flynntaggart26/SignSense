@@ -56,6 +56,4 @@ export function analyze(s:Source,b:Bounds):Plot {
  if(uncertain)notes.push('Approximate results — narrow the range');
  return {bounds:b,segments,points:dedupe(points,width),notes};
 }
-export function sample(p:Plot,c:Curve,x:number):number|null {
- if(!Number.isFinite(x))return null;for(const seg of p.segments[c])for(let i=1;i<seg.length;i++){const a=seg[i-1],z=seg[i];if(x>=a.x&&x<=z.x){if(x===a.x)return a.y;if(x===z.x)return z.y;return a.y+(z.y-a.y)*(x-a.x)/(z.x-a.x);}}return null;
-}
+export {sample} from './sample';
