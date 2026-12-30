@@ -15,9 +15,19 @@ describe('CI workflow',()=>{
   });
 
   it('runs install, unit tests, build and Playwright',()=>{
-    for(const step of ['npm ci','npm test','npm run build','npx playwright install chromium','npx playwright test']){
+    for(const step of ['npm ci','npm test','npm run build','npx playwright install chromium','npx playwright test --config=playwright.production.config.ts','npx playwright test']){
       expect(workflow).toContain(`- run: ${step}`);
     }
     expect(workflow).toMatch(/actions\/upload-artifact@v4/);
+    expect(workflow).toMatch(/path:\s*\|\s*\n\s*playwright-report\s*\n\s*test-results/);
+  });
+
+  it('provides a one-command production smoke test config',()=>{
+    const pkg=JSON.parse(readFileSync(resolve(process.cwd(),'package.json'),'utf8')) as {scripts:Record<string,string>};
+    expect(pkg.scripts['test:production']).toContain('npm run build');
+    expect(pkg.scripts['test:production']).toContain('playwright.production.config.ts');
+    const config=readFileSync(resolve(process.cwd(),'playwright.production.config.ts'),'utf8');
+    expect(config).toContain("testDir:'./tests-production'");
+    expect(config).toContain('vite.js preview');
   });
 });

@@ -25,6 +25,7 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npx playwright install chromium
+      - run: npx playwright test --config=playwright.production.config.ts
       - run: npx playwright test
       - name: Upload Playwright artifacts
         if: failure()

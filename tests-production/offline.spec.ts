@@ -1,13 +1,20 @@
 import {test,expect} from '@playwright/test';
 
-test('production app shell, manifest and handout load offline through the service worker',async({page,context})=>{
-  test.skip(!process.env.OFFLINE_BASE,'Set OFFLINE_BASE to a fresh production preview URL.');
+test('production app shell, manifest and handout load offline through the service worker',async({page,context},testInfo)=>{
   test.setTimeout(90000);
-  const base=process.env.OFFLINE_BASE!;
-  const origin=new URL(base).origin;
+  const origin=new URL(testInfo.project.use.baseURL!).origin;
   const external:string[]=[];
-  context.on('request',request=>{if(new URL(request.url()).origin!==origin)external.push(request.url());});
-  await page.goto(base);
+  const pageErrors:string[]=[];
+  const consoleErrors:string[]=[];
+  page.on('pageerror',error=>pageErrors.push(error.message));
+  page.on('console',message=>{
+    if(message.type()==='error')consoleErrors.push(`${message.text()} @ ${message.location().url}`);
+  });
+  context.on('request',request=>{
+    if(new URL(request.url()).origin!==origin)external.push(request.url());
+  });
+
+  await page.goto('./');
   await page.getByRole('button',{name:'Accessibility'}).waitFor({timeout:20000});
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href',/manifest\.webmanifest$/);
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href',/icons\/icon\.svg$/);
@@ -41,10 +48,15 @@ test('production app shell, manifest and handout load offline through the servic
   expect(caches.names.some(name=>name.startsWith('signsense-shell-'))).toBe(true);
   expect(caches.entries.some(path=>path.includes('/demo/notes.pdf'))).toBe(true);
   expect(caches.entries.some(path=>path.includes('/tts/')||path.includes('/vision/'))).toBe(false);
+  expect(caches.entries.some(path=>path.includes('/assets/ort-wasm'))).toBe(false);
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator('#reader .pdf-page[data-rendered=true]').first()).toBeVisible({timeout:20000});
+  // The precached lecture video answers byte-range requests offline too.
+  await expect.poll(()=>page.locator('video.lesson').evaluate(video=>(video as HTMLVideoElement).readyState)).toBeGreaterThanOrEqual(1);
   await page.getByRole('button',{name:'Accessibility'}).click();
   await expect(page.locator('#a11y-title')).toBeVisible();
+  expect(pageErrors).toEqual([]);
+  expect(consoleErrors).toEqual([]);
   expect(external).toHaveLength(0);
 });

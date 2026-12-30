@@ -41,7 +41,7 @@ Varsayılan parabol `f(x)=x²−4` için beklenen kökler `(-2, 0)` ve `(2, 0)`,
 | Kanıt türü | Sonuç |
 |---|---|
 | Playwright etkileşim emülasyonu | `tests/graph-regression.spec.ts` aynı ders videosunun grafik moduna geçerken durduğunu, dönüşte yeniden başlamadığını ve 20 giriş/çıkışta pasaj konumunun korunduğunu sınar. Bu testler çalıştırma ortamında tarayıcı emülasyonudur. |
-| Üretim çevrimdışı kontrolü | `tests/graph-offline.spec.ts`, `SOUND_BASE` ayarlı üretim önizlemesinde dört yerleşik örneği ve çevrimdışı yeniden yüklemeyi sınar. `/signsense/` alt yolunda sahte kamera ile yerel Face Landmarker modeli yeniden yüklendi; `detectForVideo` yanıtı alındı ve dış istek yapılmadı. `SOUND_BASE` olmadan atlanır. |
+| Üretim çevrimdışı kontrolü | `tests-production/graph-offline.spec.ts`, `npm run test:production` ile üretim önizlemesinde dört yerleşik örneği, tembel grafik/analiz parçalarının service worker önbelleğini ve çevrimdışı yeniden yükleme sonrası grafik hesaplamayı sınar. Sahte kamera ile yerel Face Landmarker modeli yeniden yüklendi; dış istek yapılmadı. |
 | Erişilebilirlik ve ekran görüntüsü | `tests/graph-a11y.spec.ts` masaüstü ve 320 px mobil panelde WCAG AA kontrollerini çalıştırır; `tests/graph-screen-capture.spec.ts` masaüstü ve mobil PNG kanıtı üretir. Bu tarayıcı kontrolleri fiziksel ekran okuyucu oturumu değildir. |
 | Temiz oturumlarda 60 saniyelik demo | Üç temiz fiziksel oturum kaydedilmedi. Beklenen akış yukarıdaki tablodadır; ölçülmüş süre ve tekrar sayısı yoktur. |
 | Fiziksel donanım | Stereo/mono hoparlör veya kulaklık, gerçek kamera ve baş hareketi, titreşimli telefon, ekran okuyucu (NVDA/VoiceOver) ve donanım anahtarı bu kayıt için test edilmedi. Sahte medya/klavye girdisi fiziksel donanım kanıtı değildir. |
