@@ -86,6 +86,10 @@ Find in handout (`#find-handout`), Find in saved passages (`#saved-filter`), and
 
 Graph speech uses the scoped on-device voice (`speakScoped`). When on-device synthesis is unavailable, the graph voice select shows only "No local voice" and neural models are hidden. Graph Stop ends only graph speech, never reader or PDF narration. The graph overview button reads a TR/EN localized curve summary without starting the sweep. Default sweep duration is 3500 ms (options: 2000 / 3500 / 5000 ms), and the lowpass `BiquadFilterNode` soft style uses a 3000 Hz cutoff.
 
+## License
+
+SignSense is released under the [MIT License](LICENSE). Bundled third-party models and assets keep their own licenses, noted in the `NOTICE.md` files under `public/`.
+
 ## Sound alert status
 
 The sound feature runs a genuine local YAMNet model in a worker and includes an offline app cache. Browser model outputs were checked against original TensorFlow fixtures, and capture wiring was tested with oscillator streams. These checks do not establish recognition quality with real microphones. This checkout has no consented audio evaluation dataset, so no recognition accuracy, false-alert rate, latency, or real-world device performance claim is available. Non-alarm live trials require explicit development opt-in and remain unvalidated; alarm-like events are simulation-only. See the [sound demonstration notes](docs/presentation/sound-demo.md) and [evaluation limits](docs/presentation/sound-evidence.md).
