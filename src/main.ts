@@ -1,14 +1,10 @@
 import {mountStudy,type Command} from './study';
 import {mountGraphMode} from './graph/graphModeController';
 import {mountCameraPanel} from './cameraPanel';
-import './style.css';
+import './tokens.css';
 import './graph/graph.css';
 import {mountDesk} from './desk';
 import {mountStudio} from './studio';
-import './prism.css';
-import './modern.css';
-import './display.css';
-import './a11y/a11y.css';
 import {mountOffline} from './offline';
 import {initUpdater} from './updateUi';
 import {mountA11yUi} from './a11yPanel';

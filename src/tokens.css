@@ -1,0 +1,308 @@
+/* SignSense Design Tokens — approved design values, single source of truth */
+/* Inter font must be local (downloaded to public/fonts/), no CDN. */
+
+@font-face {
+  font-family: 'Inter';
+  src: url('../public/fonts/InterVariable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Inter';
+  src: url('../public/fonts/InterVariable-Italic.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+  font-style: italic;
+}
+
+/* === Color & Surface === */
+:root {
+  /* Page background gradient */
+  --page-bg: linear-gradient(160deg, #6A6E77 0%, #2A2C32 30%, #121316 65%, #050506 100%);
+
+  /* Left nav (220px) */
+  --nav-bg: #0000004d;
+  --nav-border: #ffffff1f;
+  --nav-item-bg: transparent;
+  --nav-item-bg-selected: #E8EEFF;
+  --nav-item-color: #E5E7EB;
+  --nav-item-color-selected: #1D4ED8;
+  --nav-brand-color: #1D4ED8;
+
+  /* Summary box (28px radius) */
+  --summary-radius: 28px;
+  --summary-bg: radial-gradient(ellipse at 50% 0%, #FFFFFF 15%, #FFFFFF00 65%),
+    linear-gradient(180deg, #ECEBFF 0%, #C4C6FF 35%, #4F48DC 60%, #241F9E 100%);
+  --summary-shadow: 0 14px 30px -12px #3F3BD688;
+  --summary-label-color: #3F3F66;
+  --summary-value-color: #0B0B1E;
+
+  /* Square button (104x76, 20px radius) */
+  --square-btn-size: 104px;
+  --square-btn-height: 76px;
+  --square-btn-radius: 20px;
+  --square-btn-bg: #ffffff26;
+  --square-btn-border: #ffffff55;
+  --square-btn-color: #fff;
+  --square-btn-shadow: inset 0 1px 0 #ffffff55;
+
+  /* Card (170deg gradient, 22px radius) */
+  --card-radius: 22px;
+  --card-bg: linear-gradient(170deg, #FFFFFF 40%, #E4E5FF);
+  --card-border: #DCDDF5;
+  --card-text: #111827;
+  --card-muted: #5B6270;
+
+  /* Primary / Secondary buttons */
+  --btn-primary-bg: #1D4ED8;
+  --btn-primary-color: #fff;
+  --btn-secondary-bg: #fff;
+  --btn-secondary-color: #1F2937;
+  --btn-secondary-border: #D8DCE5;
+  --btn-radius: 10px;
+  --btn-min-height: 44px;
+  --btn-min-width-primary: 140px;
+
+  /* Panel / List items */
+  --panel-bg: linear-gradient(170deg, #FFFFFF 40%, #E8E9FF);
+  --panel-border: #E3E6EC;
+  --panel-radius: 20px;
+  --item-height: 54px;
+  --item-border: #E3E6EC;
+  --label-color: #E5E7EB;
+  --value-color: #5B6270;
+
+  /* Toggle switch */
+  --toggle-width: 51px;
+  --toggle-height: 31px;
+  --toggle-radius: 99px;
+  --toggle-on-bg: #1D4ED8;
+  --toggle-off-bg: #8A919E;
+  --toggle-knob-size: 27px;
+  --toggle-knob-color: #fff;
+
+  /* Segmented control (4 items) */
+  --segment-bg: #E9EBF0;
+  --segment-radius: 12px;
+  --segment-item-radius: 10px;
+  --segment-item-bg-selected: #fff;
+  --segment-item-color-selected: #1D4ED8;
+  --segment-item-color: #4B5563;
+  --segment-item-border: #D8DCE5;
+
+  /* Typography */
+  --font-sans: 'Inter', -apple-system, 'SF Pro Text', system-ui, sans-serif;
+  --font-serif: Georgia, 'Times New Roman', serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Motion */
+  --transition-fast: 150ms cubic-bezier(.2,.8,.2,1);
+  --transition-normal: 200ms cubic-bezier(.2,.8,.2,1);
+
+  /* Focus ring */
+  --focus-ring: 3px solid #1D4ED8;
+  --focus-ring-offset: 3px;
+  --focus-ring-dark: 3px solid #A8C7FF;
+
+  /* Z-index */
+  --z-toast: 1000;
+  --z-dialog: 2000;
+  --z-skip-link: 10000;
+}
+
+/* === Global Reset === */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+body { margin: 0; min-width: 320px; background: var(--page-bg); color: #fff; font-family: var(--font-sans); }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { background: none; border: none; cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+[hidden] { display: none !important; }
+
+/* === Focus visible (light & dark surfaces) === */
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+@media (prefers-color-scheme: dark) {
+  :focus-visible { outline-color: #A8C7FF; }
+}
+
+/* === Skip link === */
+.skip-link {
+  position: absolute; left: 1rem; top: -100px; z-index: var(--z-skip-link);
+  background: #fff; color: #000; padding: 0.5rem 1rem; border-radius: 6px;
+  font-weight: 600;
+}
+.skip-link:focus { top: 1rem; }
+
+/* === Reduced motion === */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* === Forced colors / High contrast === */
+@media (forced-colors: active) {
+  :root {
+    --page-bg: Canvas;
+    --nav-bg: Canvas;
+    --nav-border: ButtonText;
+    --summary-bg: Canvas;
+    --square-btn-bg: ButtonFace;
+    --square-btn-border: ButtonText;
+    --card-bg: Canvas;
+    --card-border: ButtonText;
+    --btn-primary-bg: Highlight;
+    --btn-primary-color: HighlightText;
+    --btn-secondary-bg: ButtonFace;
+    --btn-secondary-color: ButtonText;
+    --btn-secondary-border: ButtonText;
+    --panel-bg: Canvas;
+    --panel-border: ButtonText;
+    --toggle-on-bg: Highlight;
+    --toggle-off-bg: ButtonFace;
+  }
+  button, select, input { border: 1px solid ButtonText; }
+  .high-contrast * { background-image: none !important; box-shadow: none !important; }
+}
+
+/* === Shared Button Base === */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: var(--btn-min-height); padding: 0 18px;
+  border-radius: var(--btn-radius);
+  font: 600 14px var(--font-sans);
+  transition: filter var(--transition-fast), opacity var(--transition-fast), transform var(--transition-fast);
+}
+.btn:active:not(:disabled) { transform: scale(0.985); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn:hover:not(:disabled) { filter: brightness(1.12); }
+
+.btn-primary { background: var(--btn-primary-bg); color: var(--btn-primary-color); min-width: var(--btn-min-width-primary); }
+.btn-secondary { background: var(--btn-secondary-bg); color: var(--btn-secondary-color); border: 1px solid var(--btn-secondary-border); }
+.btn-ghost { background: transparent; color: var(--nav-item-color); }
+
+/* === Square Button (104x76, icon + label) === */
+.btn-square {
+  width: var(--square-btn-size);
+  min-height: var(--square-btn-height);
+  border-radius: var(--square-btn-radius);
+  border: 1px solid var(--square-btn-border);
+  background: var(--square-btn-bg);
+  color: var(--square-btn-color);
+  box-shadow: var(--square-btn-shadow);
+  font: 600 12px var(--font-sans);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  transition: filter var(--transition-fast), transform var(--transition-fast);
+}
+.btn-square:active:not(:disabled) { transform: scale(0.97); }
+.btn-square:hover:not(:disabled) { filter: brightness(1.12); }
+.btn-square svg { width: 22px; height: 22px; stroke: currentColor; stroke-width: 1.8; fill: none; }
+
+/* === Card === */
+.card {
+  border-radius: var(--card-radius);
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  color: var(--card-text);
+  box-shadow: 0 0 0 1px var(--card-border);
+}
+.card-header { font-size: 14px; color: var(--card-muted); }
+.card-title { font: 700 40px/1.2 var(--font-sans); letter-spacing: -0.3px; }
+.card-subtitle { font-size: 14px; line-height: 1.5; color: var(--card-muted); }
+
+/* === Panel / Settings List Item === */
+.panel { border-radius: var(--panel-radius); background: var(--panel-bg); border: 1px solid var(--panel-border); }
+.panel-item {
+  display: flex; align-items: center; gap: 12px;
+  min-height: var(--item-height); padding: 0 20px;
+  border-bottom: 1px solid var(--item-border);
+  color: var(--card-text);
+}
+.panel-item:last-child { border-bottom: none; }
+.panel-label { flex: 1; font-size: 16px; margin-right: auto; }
+.panel-value { color: var(--value-color); font-size: 15px; }
+.panel-section { font-size: 13px; color: var(--label-color); padding-left: 20px; margin-bottom: 8px; }
+
+/* === Toggle Switch === */
+.toggle-switch {
+  width: var(--toggle-width); height: var(--toggle-height);
+  border-radius: var(--toggle-radius); border: none; padding: 2px;
+  display: flex; align-items: center;
+  background: var(--toggle-off-bg);
+  transition: background var(--transition-fast), justify-content var(--transition-fast);
+}
+.toggle-switch[aria-checked="true"] { background: var(--toggle-on-bg); justify-content: flex-end; }
+.toggle-switch:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.toggle-switch i {
+  width: var(--toggle-knob-size); height: var(--toggle-knob-size);
+  border-radius: 50%; background: var(--toggle-knob-color);
+  transition: transform var(--transition-fast);
+}
+
+/* === Segmented Control (4 equal buttons) === */
+.segmented {
+  display: flex; gap: 2px; background: var(--segment-bg);
+  border-radius: var(--segment-radius); padding: 4px;
+}
+.segmented button {
+  flex: 1; min-height: 44px; padding: 0 18px;
+  border-radius: var(--segment-item-radius);
+  font: 600 14px var(--font-sans);
+  background: transparent; color: var(--segment-item-color);
+  border: 1px solid transparent; box-shadow: none;
+  transition: background var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
+}
+.segmented button[aria-pressed="true"] {
+  background: var(--segment-item-bg-selected);
+  color: var(--segment-item-color-selected);
+  box-shadow: 0 0 0 1px var(--segment-item-border);
+}
+.segmented button:focus-visible { outline: var(--focus-ring); outline-offset: -3px; }
+
+/* === Input Range (slider) === */
+input[type="range"] { width: 100%; accent-color: var(--btn-primary-bg); }
+
+/* === Dialog Base === */
+dialog {
+  max-width: min(520px, calc(100vw - 32px));
+  padding: 24px; border-radius: 12px; border: none;
+  background: var(--panel-bg); color: var(--card-text);
+  box-shadow: 0 24px 60px rgba(0,0,0,0.4);
+}
+dialog::backdrop { background: rgba(0,0,0,0.6); }
+dialog h2 { margin: 0 0 14px; font: 700 22px/1.2 var(--font-sans); letter-spacing: -0.03em; }
+dialog label { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 44px; margin: 8px 0; font-weight: 600; }
+dialog select, dialog input { min-height: 44px; border-radius: 9px; }
+dialog button { min-height: 44px; border-radius: 10px; padding: 0 16px; }
+dialog form { margin-top: 10px; }
+dialog p { font-size: 13px; line-height: 1.5; color: var(--card-muted); }
+
+/* === Responsive: <800px bottom nav, single column === */
+@media (max-width: 800px) {
+  .nav-desktop { display: none; }
+  .nav-mobile { display: flex; position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
+    background: var(--nav-bg); border-top: 1px solid var(--nav-border);
+    padding: 8px; gap: 4px; }
+  .nav-mobile button { flex: 1; min-height: 48px; padding: 6px 4px; font-size: 13px; }
+  .summary-buttons { flex-wrap: wrap; }
+  .grid-3 { grid-template-columns: 1fr; }
+  .grid-2 { grid-template-columns: 1fr; }
+}
+
+/* === Responsive: 320px no horizontal scroll === */
+@media (max-width: 380px) {
+  .btn-primary { min-width: 0; flex: 1; justify-content: center; }
+  .workspace-tools { width: 100%; }
+  .actions button { flex: 1 1 auto; min-height: 46px; padding: 0 8px; font-size: 13px; }
+  .desk-nav button { font-size: 12px; }
+}
+
+/* === Utility === */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
