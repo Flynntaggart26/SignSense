@@ -89,7 +89,3 @@ Graph speech uses the scoped on-device voice (`speakScoped`). When on-device syn
 ## License
 
 SignSense is released under the [MIT License](LICENSE). Bundled third-party models and assets keep their own licenses, noted in the `NOTICE.md` files under `public/`.
-
-## Sound alert status
-
-The sound feature runs a genuine local YAMNet model in a worker and includes an offline app cache. Browser model outputs were checked against original TensorFlow fixtures, and capture wiring was tested with oscillator streams. These checks do not establish recognition quality with real microphones. This checkout has no consented audio evaluation dataset, so no recognition accuracy, false-alert rate, latency, or real-world device performance claim is available. Non-alarm live trials require explicit development opt-in and remain unvalidated; alarm-like events are simulation-only. See the [sound demonstration notes](docs/presentation/sound-demo.md) and [evaluation limits](docs/presentation/sound-evidence.md).
