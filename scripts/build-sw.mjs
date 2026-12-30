@@ -121,7 +121,9 @@ self.addEventListener('fetch',event=>{
   if(isPrecached(url)||isHashedAsset(url)){
     event.respondWith((async()=>{
       const cache=await caches.open(CACHE);
-      const cached=await cache.match(request);
+      // Dynamic import requests send an Origin header while the cached response
+      // may carry Vary: Origin, so match precached hashed chunks by URL.
+      const cached=await cache.match(request,{ignoreVary:true});
       if(cached)return cached;
       const response=await fetch(request);
       if(response&&response.ok&&response.type==='basic')cache.put(request,response.clone());

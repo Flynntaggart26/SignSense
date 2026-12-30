@@ -97,6 +97,7 @@ describe('service worker build',()=>{
     expect(sw).toContain('url.origin!==self.location.origin');
     expect(sw).toContain("path.startsWith('assets/')");
     expect(sw).toContain('isPrecached(url)||isHashedAsset(url)');
+    expect(sw).toContain('cache.match(request,{ignoreVary:true})');
     expect(sw).toContain("path.startsWith('tts/')||path.startsWith('vision/')");
     expect(sw).toContain('signsense-shell-');
     // Rebuilding with different content changes the version and therefore the cache name.
