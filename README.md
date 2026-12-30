@@ -47,7 +47,9 @@ For the graph exploration walkthrough, keyboard controls, and evidence limits, s
 npm run tauri build
 ```
 
-This builds the NSIS installer at `src-tauri/target/release/bundle/nsis/SignSense_<version>_x64-setup.exe`. Building signed updater artifacts also requires the updater private key in `TAURI_SIGNING_PRIVATE_KEY`.
+This builds the NSIS installer at `src-tauri/target/release/bundle/nsis/SignSense_<version>_x64-setup.exe`. Because `createUpdaterArtifacts` is enabled, a successful release build with the signing key configured also emits `latest.json` and the per-installer `.sig` signature.
+
+See [the release checklist and updater signing guide](docs/release-checklist.md) for key generation (`npx tauri signer generate`), replacing `UPDATE_PUBKEY_PLACEHOLDER` in `src-tauri/tauri.conf.json`, `TAURI_SIGNING_PRIVATE_KEY`/password handling, publishing `latest.json` to GitHub Releases, and the NSIS install checklist. The private key is never committed.
 
 ## Tests and static artifact
 
