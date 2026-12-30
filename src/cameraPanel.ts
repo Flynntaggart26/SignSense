@@ -32,7 +32,23 @@ if(controls){
  const updateMetrics=()=>{if(!session||!Number.isFinite(perfStart))return;const now=performance.now(),cutoff=now-60000;resultTimes=resultTimes.filter(t=>t>=cutoff);skippedTimes=skippedTimes.filter(t=>t>=cutoff);latencies=latencies.filter(v=>v.at>=cutoff);if(now<perfStart)return;const ordered=latencies.map(v=>v.value).sort((a,b)=>a-b),p=(q:number)=>ordered[Math.min(ordered.length-1,Math.floor((ordered.length-1)*q))]??0,duration=Math.max(1,Math.min(60,(now-perfStart)/1000));perfState.textContent=`Results/s: ${(resultTimes.length/duration).toFixed(1)} · skipped: ${skippedTimes.length} · p50/p95: ${ordered.length ? p(.5).toFixed(0) + "/" + p(.95).toFixed(0) + " ms" : "—"}`;};
  pauseButton.onclick=()=>{paused=!paused;liveState.textContent=paused?t('Local model ready · live gestures paused','Yerel model hazır · hareketler duraklatıldı'):t('Local model ready · live gestures enabled','Yerel model hazır · hareketler etkin');pauseButton.textContent=paused?t('Resume gestures','Hareketleri sürdür'):t('Pause gestures','Hareketleri duraklat');resetGate();};
  dwellInput.oninput=()=>{dwellValue.value=`${dwellInput.value} ms`;resetGate();};
- void fetch(new URL('model.json',document.baseURI)).then(response=>{if(!response.ok)throw new Error('No trained model is available');return response.json() as Promise<Model>;}).then(model=>{predict(model,Array(63).fill(0));classifier=model;modelStatus='ready';liveState.textContent=t('Local model ready · live gestures paused','Yerel model hazır · hareketler duraklatıldı');pauseButton.disabled=false;dwellInput.disabled=false;}).catch(()=>{modelStatus='missing';liveState.textContent=t('Not yet active — no trained model. Collect trials first.','Henüz aktif değil — eğitilmiş model yok. Önce deneme toplayın.');pauseButton.disabled=true;dwellInput.disabled=true;});
+ const setModelMissing=()=>{modelStatus='missing';liveState.textContent=t('Not yet active — no trained model. Collect trials first.','Henüz aktif değil — eğitilmiş model yok. Önce deneme toplayın.');pauseButton.disabled=true;dwellInput.disabled=true;};
+ const loadClassifier=async()=>{
+  const modelUrl=new URL('model.json',document.baseURI);
+  try{
+   // Offline, only read a model that is actually cached; fetching an absent
+   // model would surface a network error in the console.
+   if(typeof navigator!=='undefined'&&navigator.onLine===false){
+    const cached=typeof caches==='undefined'?undefined:await caches.match(modelUrl).catch(()=>undefined);
+    if(!cached){setModelMissing();return;}
+   }
+   const response=await fetch(modelUrl);
+   if(!response.ok)throw new Error('No trained model is available');
+   const model=await response.json() as Model;
+   predict(model,Array(63).fill(0));classifier=model;modelStatus='ready';liveState.textContent=t('Local model ready · live gestures paused','Yerel model hazır · hareketler duraklatıldı');pauseButton.disabled=false;dwellInput.disabled=false;
+  }catch{setModelMissing();}
+ };
+ void loadClassifier();
  document.querySelectorAll<HTMLElement>('nav .tab').forEach(tab=>tab.addEventListener('click',resetGate));
  const finishDemo=(complete:boolean)=>{demoRunId++;demoCancel?.();demoCancel=undefined;if(demoTimer!==undefined)window.clearTimeout(demoTimer);demoTimer=undefined;demoGate=gate(400);demoActive=false;startButton.disabled=false;collectToggle.disabled=false;document.querySelector<HTMLVideoElement>('video.lesson')?.pause();resetGate();tour?.close();tour=undefined;demoStart.hidden=false;demoStop.hidden=true;tourStop.hidden=true;tourStatus.textContent=complete?'Demo complete':'Demo is simulated; it never uses the camera.';};
  demoStart.onclick=()=>{if(!collection.hidden){demoState.hidden=false;demoState.textContent='Close collection before starting the demo.';return;}finishDemo(false);stop();const run=demoRunId;const lecture=document.querySelector<HTMLVideoElement>('video.lesson');void lecture?.play().then(()=>{lecture.pause();lecture.currentTime=0;}).catch(()=>{});tour=openTour(document.querySelector<HTMLElement>('#app')!);demoGate=gate(400);demoActive=true;startButton.disabled=true;collectToggle.disabled=true;tourStatus.textContent='Preparing demo · simulation only · camera off';tourStop.hidden=false;void tour.ready.then(restored=>{if(!demoActive||run!==demoRunId)return;if(!restored){finishDemo(false);tourStatus.textContent='Demo could not restore the bundled handout. Try again.';return;}tourStatus.textContent='Demo running · simulated gestures · camera off';demoCancel=replay((pose,points,ms)=>{draw(points,points,ms);const command=demoGate({label:pose,score:1},ms);if(command)tour?.dispatch(command);},tab=>document.querySelector<HTMLElement>(`#tour-sample [data-tab="${tab}"]`)?.click());demoTimer=window.setTimeout(()=>finishDemo(true),30000);});};

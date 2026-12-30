@@ -23,6 +23,7 @@ async function walk(root,dir=''){
 export async function collectPrecache(distDir){
   const files=['index.html'];
   if(existsSync(join(distDir,'manifest.webmanifest')))files.push('manifest.webmanifest');
+  if(existsSync(join(distDir,'model.json')))files.push('model.json');
   for(const dir of INCLUDE_DIRS){
     if(!existsSync(join(distDir,dir)))continue;
     for(const file of await walk(distDir,dir)){
@@ -88,6 +89,37 @@ const isPrecached=(url)=>{
   const path=url.pathname.slice(scope.pathname.length);
   return PRECACHE.some(entry=>entry==='./'?path==='':entry.slice(2)===path);
 };
+const parseRange=(header,total)=>{
+  const match=/^bytes=(\\d*)-(\\d*)$/.exec(header.trim());
+  if(!match)return null;
+  let start,end;
+  if(match[1]===''){
+    if(match[2]==='')return null;
+    const suffix=Number(match[2]);
+    if(!Number.isSafeInteger(suffix)||suffix<=0)return null;
+    start=Math.max(0,total-suffix);end=total-1;
+  }else{
+    start=Number(match[1]);
+    end=match[2]===''?total-1:Number(match[2]);
+    if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>end||start>=total)return null;
+    end=Math.min(end,total-1);
+  }
+  return {start,end};
+};
+const withRange=async(response,rangeHeader)=>{
+  if(!rangeHeader)return response;
+  const buffer=await response.arrayBuffer();
+  const total=buffer.byteLength;
+  const range=parseRange(rangeHeader,total);
+  if(!range){
+    return new Response(null,{status:416,statusText:'Range Not Satisfiable',headers:{'Content-Range':'bytes */'+total}});
+  }
+  const headers=new Headers(response.headers);
+  headers.set('Content-Range','bytes '+range.start+'-'+range.end+'/'+total);
+  headers.set('Content-Length',String(range.end-range.start+1));
+  headers.set('Accept-Ranges','bytes');
+  return new Response(buffer.slice(range.start,range.end+1),{status:206,statusText:'Partial Content',headers});
+};
 
 self.addEventListener('fetch',event=>{
   const request=event.request;
@@ -96,11 +128,10 @@ self.addEventListener('fetch',event=>{
   // Cross-origin requests (Hugging Face voice models, Desmos) are never handled.
   if(url.origin!==self.location.origin)return;
   if(!isManagedPath(url))return;
-  // Large on-demand models and media streams use their own caching/range handling.
+  // Large on-demand models are cached by their own features.
   const scope=scopeUrl();
   const path=url.pathname.slice(scope.pathname.length);
   if(path.startsWith('tts/')||path.startsWith('vision/')||path.startsWith('ocr/')||path.startsWith('stt/'))return;
-  if(request.headers.has('range'))return;
 
   if(request.mode==='navigate'){
     event.respondWith((async()=>{
@@ -124,9 +155,9 @@ self.addEventListener('fetch',event=>{
       // Dynamic import requests send an Origin header while the cached response
       // may carry Vary: Origin, so match precached hashed chunks by URL.
       const cached=await cache.match(request,{ignoreVary:true});
-      if(cached)return cached;
+      if(cached)return withRange(cached,request.headers.get('range'));
       const response=await fetch(request);
-      if(response&&response.ok&&response.type==='basic')cache.put(request,response.clone());
+      if(response&&response.ok&&response.type==='basic'&&!request.headers.has('range'))cache.put(request,response.clone());
       return response;
     })());
   }

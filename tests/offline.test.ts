@@ -98,7 +98,13 @@ describe('service worker build',()=>{
     expect(sw).toContain("path.startsWith('assets/')");
     expect(sw).toContain('isPrecached(url)||isHashedAsset(url)');
     expect(sw).toContain('cache.match(request,{ignoreVary:true})');
+    expect(sw).toContain('withRange');
+    expect(sw).toContain('Content-Range');
+    expect(sw).toContain('status:206');
     expect(sw).toContain("path.startsWith('tts/')||path.startsWith('vision/')");
+    expect(entries).not.toContain('./model.json');
+    await writeFile(join(dir,'model.json'),'{}');
+    expect(await collectPrecache(dir)).toContain('./model.json');
     expect(sw).toContain('signsense-shell-');
     // Rebuilding with different content changes the version and therefore the cache name.
     await writeFile(join(dir,'assets','index-abc.js'),'console.log(2)');
