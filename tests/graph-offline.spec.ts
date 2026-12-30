@@ -6,7 +6,7 @@ test('production graph examples remain local and load offline',async({page,conte
  const modelRequests:string[]=[];
  context.on('request',request=>{const url=request.url();if(url.includes('/vision/'))modelRequests.push(url);if(new URL(url).origin!==new URL(process.env.SOUND_BASE!).origin)external.push(url)});
  await page.goto(process.env.SOUND_BASE!);
- await page.getByRole('button',{name:'Access'}).waitFor();
+ await page.getByRole('button',{name:'Access',exact:true}).waitFor();
  await expect(page.locator('#graph-mode-toggle')).toBeAttached();
  await page.getByRole('button',{name:'Graph exploration'}).click();
  await expect(page.locator('#app')).toHaveAttribute('data-mode','GRAPH_MODE');
