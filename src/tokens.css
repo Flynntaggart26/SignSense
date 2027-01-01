@@ -3,14 +3,14 @@
 
 @font-face {
   font-family: 'Inter';
-  src: url('../public/fonts/InterVariable.woff2') format('woff2');
+  src: url('./assets/fonts/InterVariable.woff2') format('woff2');
   font-weight: 100 900;
   font-display: swap;
   font-style: normal;
 }
 @font-face {
   font-family: 'Inter';
-  src: url('../public/fonts/InterVariable-Italic.woff2') format('woff2');
+  src: url('./assets/fonts/InterVariable-Italic.woff2') format('woff2');
   font-weight: 100 900;
   font-display: swap;
   font-style: italic;
@@ -286,11 +286,6 @@ dialog p { font-size: 13px; line-height: 1.5; color: var(--card-muted); }
 
 /* === Responsive: <800px bottom nav, single column === */
 @media (max-width: 800px) {
-  .nav-desktop { display: none; }
-  .nav-mobile { display: flex; position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
-    background: var(--nav-bg); border-top: 1px solid var(--nav-border);
-    padding: 8px; gap: 4px; }
-  .nav-mobile button { flex: 1; min-height: 48px; padding: 6px 4px; font-size: 13px; }
   .summary-buttons { flex-wrap: wrap; }
   .grid-3 { grid-template-columns: 1fr; }
   .grid-2 { grid-template-columns: 1fr; }
@@ -323,3 +318,4 @@ button kbd {
 
 /* === Utility === */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+

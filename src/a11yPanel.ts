@@ -16,11 +16,15 @@ const a11y=mountA11yManager(app,{
   onTranscript:()=>getA11y()?.pdf.readCurrent(),
 });
 setA11y(a11y);
-const a11yOpen=document.createElement('button');
-a11yOpen.type='button';a11yOpen.textContent=t('Accessibility','Erişilebilirlik');a11yOpen.className='access-open';
+let a11yOpen=app.querySelector<HTMLButtonElement>('.access-open');
+if(!a11yOpen){
+  a11yOpen=document.createElement('button');
+  a11yOpen.type='button';a11yOpen.className='access-open';
+  a11yOpen.textContent=t('Accessibility','Erişilebilirlik');
+  const sidebar=app.querySelector<HTMLElement>('.sidebar');
+  if(sidebar)sidebar.append(a11yOpen);else app.append(a11yOpen);
+}
 a11yOpen.setAttribute('aria-controls','a11y-panel');a11yOpen.setAttribute('aria-expanded','false');
-const sidebar=app.querySelector<HTMLElement>('.sidebar');
-if(sidebar)sidebar.append(a11yOpen);
 const a11yPanel=document.createElement('section');
 a11yPanel.id='a11y-panel';a11yPanel.className='a11y-panel';a11yPanel.hidden=true;
 a11yPanel.setAttribute('aria-labelledby','a11y-title');
@@ -65,14 +69,14 @@ const closeA11y=()=>{
   if(a11yPanel.hidden)return;
   a11yPanel.hidden=true;a11yOpen.setAttribute('aria-expanded','false');a11yOpen.focus({preventScroll:true});
 };
-a11yOpen.onclick=()=>{
+a11yOpen.addEventListener('click',()=>{
   a11yPanel.hidden=!a11yPanel.hidden;
   a11yOpen.setAttribute('aria-expanded',String(!a11yPanel.hidden));
   if(!a11yPanel.hidden){
     a11yPanel.scrollIntoView?.({block:'nearest'});
     a11yPanel.querySelector<HTMLElement>('#a11y-title')?.focus({preventScroll:true});
   }
-};
+});
 a11yPanel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closeA11y();}});
 const voiceChk=a11yPanel.querySelector<HTMLInputElement>('#a11y-voice-commands')!;
 if(!a11y.voice.supported){

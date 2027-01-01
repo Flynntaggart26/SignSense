@@ -2,7 +2,6 @@ import type {Passage,Reader} from './reader';
 import {announce} from './actions';
 import {foldSearchText,highlightTerms} from './search';
 import {t,onUiLangChange} from './ui/strings';
-import type {Command} from './study';
 export type Card={question:string,answer:string,sourceId:string|null};
 export function fromPassage(p:Passage):Card{return {question:t(`What did you highlight on page ${p.page}?`,`Sayfa ${p.page} için ne işaretlediniz?`),answer:p.text,sourceId:p.id};}
 const samples:Card[]=[
@@ -57,7 +56,7 @@ export function mountCards(host:HTMLElement,reader:Reader){
   }
   if(!silent)announce(root,c?(flipped?t(`Answer, card ${index+1} of ${shown.length}. ${cardText.textContent}`,`Cevap, ${shown.length} karttan ${index+1}. ${cardText.textContent}`):t(`Question, card ${index+1} of ${shown.length}. ${cardText.textContent}`,`Soru, ${shown.length} karttan ${index+1}. ${cardText.textContent}`)):t('No cards in this deck.','Bu destede kart yok.'));
  }
- const move=(cmd:Command)=>{
+ const move=(cmd:'next'|'back'|'flip'|'mark')=>{
   const shown=shownDeck();
   if(!shown.length)return;
   if(cmd==='flip')flipped=!flipped;

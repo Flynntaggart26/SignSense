@@ -10,16 +10,16 @@ export function shortcutEligible(e:KeyboardEvent,enabled:boolean):boolean {
 }
 export function mountAccess(root:HTMLElement):{shortcuts:()=>boolean} {
  const skip=document.createElement('a');skip.href='#study-workspace';skip.className='skip-link';skip.textContent='Skip to study workspace';root.prepend(skip);
- const workspace=root.querySelector<HTMLElement>('.workspace') ?? root.querySelector<HTMLElement>('.content-left') ?? root.querySelector<HTMLElement>('.main-content') ?? root.querySelector<HTMLElement>('.app-shell');
- if(workspace){workspace.id='study-workspace';workspace.tabIndex=-1;}
- const open=document.createElement('button');open.type='button';open.className='access-open';open.setAttribute('aria-label', t('Access','Erişim'));
-  const topbar = root.querySelector('.nav-desktop') ?? root.querySelector('.actions') ?? root.querySelector('.topbar') ?? root.querySelector('.app-shell');
-  if (topbar) topbar.append(open); else root.append(open);
+ const workspace=root.querySelector<HTMLElement>('.workspace')!;workspace.id='study-workspace';workspace.tabIndex=-1;
+ const open=root.querySelector<HTMLButtonElement>('.access-open')!;
+ open.type='button';
+ open.setAttribute('aria-controls','a11y-access-dialog');
  const dialog=document.createElement('dialog');
+ dialog.id='a11y-access-dialog';
  dialog.innerHTML='<h2>Access</h2><label><input id="study-shortcuts" type="checkbox" checked> Study shortcuts</label><label><input id="study-contrast" type="checkbox"> High contrast</label><label><input id="access-resume" type="checkbox"> Resume where I left off</label><label>Display style <select id="display-style"><option value="standard">Standard</option><option value="calm">Calm</option></select></label><details class="access-shortcuts"><summary id="access-shortcuts-title"></summary><p id="access-shortcuts-list"></p></details><button type="button" id="access-reset">Restore defaults</button><form method="dialog"><button>Close</button></form>';
  const applyAccessLabels=()=>{
   const label=t('Access','Erişim');
-  open.textContent=label;
+  open.ariaLabel=label;
   dialog.setAttribute('aria-label',label);
   dialog.querySelector('h2')!.textContent=label;
   const contrastLabel=dialog.querySelector<HTMLLabelElement>('label:has(#study-contrast)');
@@ -46,7 +46,7 @@ export function mountAccess(root:HTMLElement):{shortcuts:()=>boolean} {
  contrast.onchange=()=>root.classList.toggle('high-contrast',contrast.checked);
  const display=dialog.querySelector<HTMLSelectElement>('#display-style')!;const syncDisplay=()=>{root.dataset.displayStyle=display.value};syncDisplay();display.onchange=syncDisplay;
  dialog.querySelector<HTMLButtonElement>('#access-reset')!.onclick=()=>{shortcuts.checked=true;syncShortcuts();contrast.checked=false;root.classList.remove('high-contrast');display.value='standard';syncDisplay();};
- open.onclick=()=>dialog.showModal();dialog.addEventListener('close',()=>open.focus());
+ open.addEventListener('click',()=>dialog.showModal());dialog.addEventListener('close',()=>open.focus());
  const status=document.createElement('p');status.id='study-status';status.className='sr-only';status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.setAttribute('aria-atomic','true');root.append(status);
  return {shortcuts:()=>shortcuts.checked};
 }

@@ -1,4 +1,5 @@
 import {t,onUiLangChange} from './ui/strings';
+import {isTauriRuntime} from './updater';
 
 export type OfflineButton=HTMLButtonElement;
 
@@ -59,6 +60,9 @@ export function watchOfflineRegistration(
 export function mountOffline(app:HTMLElement):OfflineButton{
   const button=createOfflineButton(app);
   if(typeof navigator==='undefined'||!('serviceWorker' in navigator))return button;
+  // On Tauri desktop, the webview manages its own cache; a Service Worker can
+  // serve a stale shell after auto-update. Skip SW registration entirely.
+  if(isTauriRuntime())return button;
   // Only production builds register a worker; the dev server stays un-cached.
   if(typeof import.meta!=='undefined'&&import.meta.env&&!import.meta.env.PROD)return button;
   const start=()=>{
